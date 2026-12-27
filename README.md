@@ -16,6 +16,8 @@ vein dev
 
 `vein test` runs the tests. `ADMIN_EMAIL` and `ADMIN_PASSWORD` make the first reviewer, whose apps show at once and who decides about others at `/review`.
 
+The pages of the plugins that pywui brings are in `web/public/readmes/`. `python3 scripts/readmes.py ../pywui` writes them again, from `scripts/readmes/` and pywui's documentation.
+
 ## Put it online
 
 Set `DATABASE_URL` (Postgres), `SITE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CRON_SECRET`, and `MAIL_KEY` with `MAIL_FROM` for e-mails. In the GitHub repository, set the variable `SITE_URL` and the secret `CRON_SECRET` for the daily search.

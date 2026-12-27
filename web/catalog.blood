@@ -11,9 +11,6 @@ pub struct Official {
     pub name: str
     pub what: str
     pub systems: str
-    /// How the page uses it, and how Python does; `""` where it doesn't.
-    pub page: str = ""
-    pub python: str = ""
     /// The chapter in pywui's documentation.
     pub guide: str = "plugins"
 }
@@ -38,30 +35,30 @@ pub fn officials() -> Vec<Official> {
         ("window-state", "Windows come back where they were, in the same size", COMPUTERS)
         ("positioner", "Move windows to well-known places, such as the tray", COMPUTERS)
         ("single-instance", "One running app: starting it again brings it to the front", COMPUTERS)
-    ] { all.push(Official { name: name.clone(), what: what.clone(), systems: systems.clone(), page: if name == "persisted-scope" || name == "single-instance" { "" } else { "pywui/$name" } }) }
-    for (name, what, python, guide) in [
-        ("notification", "Notifications, with buttons on phones", "from pywui import notifications", "android-notifications")
-        ("store", "Settings that stay, in JSON files", "from pywui.store import Store", "store")
-        ("sql", "SQLite databases in the app's folder", "from pywui.sql import Sql", "sql")
-        ("log", "One log file for Python and the page", "import logging", "plugins")
-        ("reports", "What went wrong on people's devices, kept there for you", "from pywui import reports", "reports")
-        ("keyring", "Passwords and tokens in the system's keychain", "from pywui import keyring", "links")
-        ("deep-link", "Links such as my-app:// that open the app", "from pywui import links", "links")
-        ("documents", "Open files with the app, by a double click", "from pywui import documents", "documents")
-        ("background", "Work that goes on when the app is closed", "from pywui import background", "android-background")
-        ("files", "Let people choose a file, and give them one back", "from pywui import files", "files-assets")
-    ] { all.push(Official { name: name.clone(), what: what.clone(), systems: if name == "documents" { COMPUTERS.clone() } else { EVERYWHERE.clone() }, python: python.clone(), guide: guide.clone() }) }
-    for (name, what, python, guide) in [
-        ("device", "Vibration, battery, network, flashlight and sharing", "from pywui import device", "android-hardware")
-        ("share-target", "Receive pictures, files and text from other apps", "from pywui import share_target", "files-assets")
-        ("scanner", "Scan QR codes and bar codes", "from pywui import scanner", "android-hardware")
-        ("camera", "Take pictures", "from pywui import camera", "android-hardware")
-        ("microphone", "Record sound", "from pywui import microphone", "android-hardware")
-        ("audio", "Music and podcasts, with the screen off", "from pywui import audio", "audio")
-        ("location", "Where the phone is", "from pywui import location", "android-hardware")
-        ("sensors", "Gyroscope, accelerometer and light", "from pywui import sensors", "android-hardware")
-        ("biometric", "Fingerprint and Face ID", "from pywui import biometric", "android-hardware")
-    ] { all.push(Official { name: name.clone(), what: what.clone(), systems: PHONES.clone(), python: python.clone(), guide: guide.clone() }) }
+    ] { all.push(Official { name: name.clone(), what: what.clone(), systems: systems.clone() }) }
+    for (name, what, guide) in [
+        ("notification", "Notifications, with buttons on phones", "android-notifications")
+        ("store", "Settings that stay, in JSON files", "store")
+        ("sql", "SQLite databases in the app's folder", "sql")
+        ("log", "One log file for Python and the page", "plugins")
+        ("reports", "What went wrong on people's devices, kept there for you", "reports")
+        ("keyring", "Passwords and tokens in the system's keychain", "links")
+        ("deep-link", "Links such as my-app:// that open the app", "links")
+        ("documents", "Open files with the app, by a double click", "documents")
+        ("background", "Work that goes on when the app is closed", "android-background")
+        ("files", "Let people choose a file, and give them one back", "files-assets")
+    ] { all.push(Official { name: name.clone(), what: what.clone(), systems: if name == "documents" { COMPUTERS.clone() } else { EVERYWHERE.clone() }, guide: guide.clone() }) }
+    for (name, what, guide) in [
+        ("device", "Vibration, battery, network, flashlight and sharing", "android-hardware")
+        ("share-target", "Receive pictures, files and text from other apps", "files-assets")
+        ("scanner", "Scan QR codes and bar codes", "android-hardware")
+        ("camera", "Take pictures", "android-hardware")
+        ("microphone", "Record sound", "android-hardware")
+        ("audio", "Music and podcasts, with the screen off", "audio")
+        ("location", "Where the phone is", "android-hardware")
+        ("sensors", "Gyroscope, accelerometer and light", "android-hardware")
+        ("biometric", "Fingerprint and Face ID", "android-hardware")
+    ] { all.push(Official { name: name.clone(), what: what.clone(), systems: PHONES.clone(), guide: guide.clone() }) }
     all.sort_by({ (a, b) -> Ordering => std.Ord.cmp(a.name, b.name) })
     all
 }

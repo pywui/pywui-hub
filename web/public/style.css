@@ -4,6 +4,7 @@
   --ink: light-dark(#2c2c34, #dfe3ea); --soft: light-dark(#5f6068, #98a1b0); --line: light-dark(#e4e4e8, #262b36);
   --page: light-dark(#fff, #0f1117); --wash: light-dark(#f5f6f8, #171b24); --blue: light-dark(#306998, #7bb5e3);
   --band: light-dark(#306998, #14293d); --button: light-dark(#306998, #3776ab);
+  --k: light-dark(#cf222e, #ff7b72); --s: light-dark(#0a3069, #a5d6ff); --n: light-dark(#0550ae, #79c0ff); --t: light-dark(#953800, #ffa657); --f: light-dark(#6f42c1, #d2a8ff); --c: light-dark(#6a737d, #8b949e);
   font: 400 15px/1.6 var(--font-geist); color: var(--ink); background: var(--page);
 }
 [data-theme=dark] { color-scheme: dark; }
@@ -94,7 +95,7 @@ form[aria-busy] button { opacity: .5; }
 
 /* A README, written for another site: held to this column. */
 .prose { margin-top: 40px; padding-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.prose h1 { font-size: 22px; line-height: 30px; margin-top: 24px; } .prose img { max-width: 100%; height: auto; }
+.prose h1 { font-size: 22px; line-height: 30px; margin-top: 24px; } .prose img { max-width: 100%; max-height: 480px; height: auto; object-fit: contain; object-position: left; }
 .prose pre { background: var(--wash); padding: 14px; border-radius: .5rem; overflow-x: auto; overflow-wrap: normal; } .prose :not(pre) > code, p code { background: var(--wash); padding: .1em .35em; border-radius: .25rem; }
 .prose table { display: block; overflow-x: auto; border-collapse: collapse; } .prose :is(td, th) { border: 1px solid var(--line); padding: .4rem .7rem; text-align: left; }
 
@@ -106,3 +107,9 @@ footer > div { display: flex; flex-wrap: wrap; justify-content: space-between; g
   .rows a { grid-template-columns: 1fr auto; gap: 2px 12px; } .rows .what { grid-column: 1 / -1; grid-row: 2; } .rows .from { grid-column: 1 / -1; } .rows .systems, .rows .unsaid { grid-column: 2; grid-row: 1; }
   .targets legend { float: none; margin-bottom: 6px; } .top nav { gap: 4px 16px; } .top > div { position: relative; } #theme { position: absolute; top: 10px; right: 24px; }
 }
+
+/* Code, in the colours of GitHub. */
+code i { font-style: normal; } .k { color: var(--k); } .s { color: var(--s); } .n { color: var(--n); } .t { color: var(--t); } .f { color: var(--f); } .c { color: var(--c); }
+.prose pre { line-height: 21px; } .prose pre code { font-size: inherit; }
+.prose blockquote { margin: 16px 0; padding: 2px 16px; border-left: 3px solid var(--blue); background: var(--wash); border-radius: 0 6px 6px 0; }
+.command > div { display: flex; }

@@ -1,0 +1,9 @@
+/// One line of code to copy.
+namespace code
+
+pub fn line(lang: str, text: str) -> html.Html {
+    <div class="command">
+        <code>{html.Html.raw_trusted(web.colored(lang, text))}</code>
+        <app.copy.CopyButton text={text} />
+    </div>
+}

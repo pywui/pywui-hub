@@ -1,0 +1,191 @@
+/// READMEs: Markdown that strangers wrote, as safe HTML with coloured code.
+namespace web
+
+/// Where the relative links and pictures of a README lead. Both end in `/`, or are "".
+pub struct Place { pub pictures: str = "", pub links: str = "" }
+
+/// `https://github.com/pywui/pywui/tree/main/examples/coins` in its parts; `None` for another site.
+struct Source { owner: str, repo: str, branch: str, folder: str }
+
+fn source_of(link: str) -> Option<Source> {
+    if !link.starts_with("https://github.com/") { return .None }
+    let parts = link[19..link.len()].clone().split("/").filter({ p => !p.is_empty() })
+    if parts.len() < 2 { return .None }
+    for p in parts { if !plain_name(p) { return .None } }
+    let folder = ""
+    if parts.len() > 4 && parts[2] == "tree" { for i in 4..parts.len() { folder.push("${parts[i]}/") } }
+    let repo = if parts[1].ends_with(".git") { parts[1][0..parts[1].len() - 4].clone() } else { parts[1].clone() }
+    .Some(Source { owner: parts[0].clone(), repo, branch: if parts.len() > 3 && parts[2] == "tree" { parts[3].clone() } else { "HEAD" }, folder })
+}
+
+fn plain_name(s: str) -> bool {
+    if s == "." || s == ".." { return false }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.') { return false }
+    }
+    true
+}
+
+pub fn place_of(repo: str) -> Place {
+    let s = source_of(repo) ?? return Place {}
+    Place { pictures: "https://raw.githubusercontent.com/${s.owner}/${s.repo}/${s.branch}/${s.folder}", links: "https://github.com/${s.owner}/${s.repo}/blob/${s.branch}/${s.folder}" }
+}
+
+/// The README of a GitHub repository, or of a folder in it; "" when there is none. Kept for six hours.
+pub fn github_readme(repo: str) -> str needs { vein.Outbound, vein.Cache, std.sys.Clock } {
+    let place = place_of(repo)
+    if place.pictures.is_empty() { return "" }
+    vein.remember("readme $repo", 21_600, []) { => fetched("${place.pictures}README.md") }
+}
+
+fn fetched(url: str) -> str needs { vein.Outbound } {
+    let (status, body) = ask(url, "text/plain", 300_000, 4_000)
+    if status == 200 { std.text.from_utf8_slice(body) ?? "" } else { "" }
+}
+
+/// The page that comes with an official plugin.
+pub fn official_readme(name: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text("public/readmes/$name.md") ?? "" }
+
+// ── To HTML ─────────────────────────────────────────────────────────────────────────────────
+
+pub fn readme_html(text: str, place: Place) -> html.Html {
+    let out = ""
+    let prose = ""
+    let code: Vec<str> = []
+    let fence = ""
+    let lang = ""
+    let first = true
+    for l in text.replace("\r\n", "\n").split("\n") {
+        if fence.is_empty() && (l.starts_with("```") || l.starts_with("~~~")) {
+            fence = l[0..3].clone()
+            lang = l[3..l.len()].trim().split(" ")[0].clone()
+            out.push(marked(prose, place))
+            prose = ""
+        } else if !fence.is_empty() && l.trim_end() == fence {
+            out.push("<pre><code>${colored(lang, std.text.join(code, "\n"))}</code></pre>\n")
+            code = []
+            fence = ""
+        } else if !fence.is_empty() { code.push(l.clone()) } else {
+            // The page has the name as its title already.
+            if first && l.starts_with("# ") { first = false; continue }
+            if !l.trim().is_empty() && !l.trim().starts_with("<") && !l.trim().starts_with("[!") { first = false }
+            prose.push("$l\n")
+        }
+    }
+    if fence.is_empty() { out.push(marked(prose, place)) } else { out.push("<pre><code>${colored(lang, std.text.join(code, "\n"))}</code></pre>\n") }
+    html.Html.raw_trusted(out)
+}
+
+/// `md` escapes what is left of any HTML, and drops links such as `javascript:`.
+fn marked(prose: str, place: Place) -> str {
+    if prose.trim().is_empty() { return "" }
+    // A picture's width went through Markdown as its title.
+    let made = md.to_html_with(tamed(prose), md.Options.gfm()).replace(" title=\"width:", " width=\"")
+    rebased(rebased(made, " src=\"", place.pictures), " href=\"", place.links)
+}
+
+/// Gives relative addresses a place. Quotes in text are escaped, so only attributes match.
+fn rebased(page: str, mark: str, base: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while (try page.find_from(mark, at)).ok() is .Some(hit) {
+        let start = hit + mark.len()
+        out.push(page[at..start])
+        let rest = page[start..page.len()].clone()
+        if !(rest.starts_with("http") || rest.starts_with("#") || rest.starts_with("mailto:") || rest.starts_with("\"")) {
+            out.push(base)
+            while start < page.len() && (page.byte(start) == '/' || page[start..page.len()].starts_with("./")) { start += 1 }
+        }
+        at = start
+    }
+    out.push(page[at..page.len()])
+    out
+}
+
+/// READMEs mix HTML in, mostly to center a logo. Pictures become Markdown, other tags go and leave
+/// their text, and nothing of theirs reaches the page as HTML.
+fn tamed(text: str) -> str {
+    let out = ""
+    let i: u64 = 0
+    let ticks = false
+    while i < text.len() {
+        let c = text.byte(i)
+        if c == '`' { ticks = !ticks }
+        if c == '\n' && i + 1 < text.len() && text.byte(i + 1) == '\n' { ticks = false }
+        if c == '<' && !ticks {
+            if text[i..text.len()].starts_with("<!--") {
+                i = (text.find_from("-->", i) ?? text.len() - 3) + 3
+                continue
+            }
+            let name = i + 1
+            if name < text.len() && text.byte(name) == '/' { name += 1 }
+            let end = text.find_from(">", i) ?? text.len()
+            if name < text.len() && end < text.len() && is_letter(text.byte(name)) && !text[i..end].contains("://") || (name < text.len() && end < text.len() && is_letter(text.byte(name)) && text[i..end].contains("=")) {
+                let tag = text[i..end + 1].clone()
+                let lower = std.text.lower(tag)
+                if lower.starts_with("<img") { out.push("![${attribute(tag, "alt").replace("]", "")}](${attribute(tag, "src").replace(" ", "%20").replace(")", "%29")}${width(tag)})") }
+                else if lower.starts_with("<br") || lower.starts_with("</p") || lower.starts_with("</h") || lower.starts_with("</div") { out.push("\n") }
+                i = end + 1
+                continue
+            }
+        }
+        let next = i + 1
+        while next < text.len() && !text.is_char_boundary(next) { next += 1 }
+        out.push(text[i..next])
+        i = next
+    }
+    out
+}
+
+fn is_letter(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
+
+/// ` "width:96"` for `<img width="96">`; nothing for a share such as `80%`.
+fn width(tag: str) -> str {
+    let n = std.num.parse_u64(attribute(tag, "width").replace("px", "")) ?? return ""
+    if n > 0 && n < 5000 { " \"width:$n\"" } else { "" }
+}
+
+fn attribute(tag: str, name: str) -> str {
+    let at = (tag.find(" $name=\"") ?? return "") + name.len() + 3
+    tag[at..tag.find_from("\"", at) ?? at].clone()
+}
+
+/// Code as HTML, with a class for each kind of word. An unknown language stays plain.
+pub fn colored(lang: str, text: str) -> str {
+    let shell = lang == "sh" || lang == "bash" || lang == "shell" || lang == "console" || lang == "zsh"
+    let lexer = syntax.start(if shell { "bash" } else if lang == "jsonc" { "json" } else { lang })
+    let out = ""
+    let lines = text.split("\n")
+    for n in 0..lines.len() {
+        if n > 0 { out.push("\n") }
+        if shell { out.push(command(lines[n])); continue }
+        let spans: Vec<syntax.Span> = []
+        syntax.lex_line(mut lexer, lines[n], mut spans)
+        for s in spans {
+            let piece = html.escape_text(lines[n][s.start..s.end].clone())
+            let tone = match s.tone { .Keyword => "k", .StringLit => "s", .Comment => "c", .Number | .Constant => "n", .Type => "t", .Function => "f", _ => "" }
+            if tone.is_empty() { out.push(piece) } else { out.push("<i class=\"$tone\">$piece</i>") }
+        }
+    }
+    out
+}
+
+/// A line for a terminal: the program, then what it is told, options apart, and a comment.
+fn command(line: str) -> str {
+    let note = if line.trim_start().starts_with("#") { 0 } else { line.find(" #") ?? line.len() }
+    let out = ""
+    let first = true
+    let words = line[0..note].clone().split(" ")
+    for n in 0..words.len() {
+        if n > 0 { out.push(" ") }
+        let w = words[n].clone()
+        if w.is_empty() { continue }
+        let safe = html.escape_text(w)
+        let tone = if w == "$$" { "c" } else if first { "f" } else if w.starts_with("-") { "n" } else { "s" }
+        out.push("<i class=\"$tone\">$safe</i>")
+        if w != "$$" { first = w == "&&" || w == "|" || w == ";" }
+    }
+    if note < line.len() { out.push("<i class=\"c\">${html.escape_text(line[note..line.len()].clone())}</i>") }
+    out
+}

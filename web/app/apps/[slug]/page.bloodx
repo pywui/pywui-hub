@@ -12,15 +12,17 @@ pub fn metadata(params: vein.Params) -> vein.Metadata needs { sql.Db } fails { s
     if find(params.get("slug"))? is .Some(e) { vein.Metadata { title: "${e.name}, made with pywui", description: e.line.clone(), image: e.picture.clone() } } else { vein.Metadata {} }
 }
 
-pub fn page(params: vein.Params) -> html.Html needs { sql.Db } fails { sql.Error, vein.Halt } {
+pub fn page(params: vein.Params) -> html.Html needs { sql.Db, vein.Outbound, vein.Cache, std.sys.Clock } fails { sql.Error, vein.Halt } {
     let e = find(params.get("slug"))? ?? fail vein.Halt.NotFound
+    let readme = web.github_readme(e.repo)
     <article class="wide split">
         <div>
             <h1>{e.name}</h1>
             <p class="lead">{e.line}</p>
             <ui.Systems on={e.systems} />
             {!e.picture.is_empty() && <img class="shot" src={e.picture} alt={"${e.name}, a screenshot"} />}
-            {!e.about.is_empty() && <div class="prose">{html.Html.raw_trusted(md.to_html_with(e.about, md.Options.gfm()))}</div>}
+            {!e.about.is_empty() && <div class="prose">{web.readme_html(e.about, web.Place {})}</div>}
+            {!readme.trim().is_empty() && <div class="prose">{web.readme_html(readme, web.place_of(e.repo))}</div>}
         </div>
         <aside>
             <dl><dt>Made by</dt><dd>{e.by}</dd></dl>

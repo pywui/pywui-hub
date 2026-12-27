@@ -11,9 +11,9 @@ pub fn metadata(params: vein.Params) -> vein.Metadata needs { sql.Db } fails { s
     vein.Metadata {}
 }
 
-pub fn page(params: vein.Params) -> html.Html needs { sql.Db } fails { sql.Error, vein.Halt } {
+pub fn page(params: vein.Params) -> html.Html needs { sql.Db, std.sys.Fs } fails { sql.Error, vein.Halt } {
     let name = params.get("name")
-    if web.official(name) is .Some(o) { return <Built o={o} /> }
+    if web.official(name) is .Some(o) { return <Built o={o} readme={web.official_readme(name)} /> }
     let p = web.plugin(name)? ?? fail vein.Halt.NotFound
     let all = web.releases(name)?
     <article class="wide split">
@@ -22,9 +22,9 @@ pub fn page(params: vein.Params) -> html.Html needs { sql.Db } fails { sql.Error
             <p class="lead">{p.line}</p>
             <ui.Systems on={p.systems} />
             <h2>Add it to your app</h2>
-            <app.copy.Command line={"uv add ${p.name}"} />
-            <app.copy.Command line={"uv run pywui add ${p.short()}"} />
-            {!p.readme.trim().is_empty() && <div class="prose">{html.Html.raw_trusted(md.to_html_with(p.readme, md.Options.gfm()))}</div>}
+            <code.Line lang="sh" text={"uv add ${p.name}"} />
+            <code.Line lang="sh" text={"uv run pywui add ${p.short()}"} />
+            {!p.readme.trim().is_empty() && <div class="prose">{web.readme_html(p.readme, web.place_of(p.repo))}</div>}
         </div>
         <aside>
             <dl>
@@ -47,31 +47,22 @@ pub fn page(params: vein.Params) -> html.Html needs { sql.Db } fails { sql.Error
 }
 
 /// A plugin that pywui brings: there is nothing to install.
-fn built(o: web.Official) -> html.Html {
+fn built(o: web.Official, readme: str) -> html.Html {
     <article class="wide split">
         <div>
             <h1>{o.name}</h1>
             <p class="lead">{o.what}</p>
             <ui.Systems on={o.systems} />
             <h2>Turn it on</h2>
-            <app.copy.Command line={"uv run pywui add ${o.name}"} />
+            <code.Line lang="sh" text={"uv run pywui add ${o.name}"} />
             <p>Nothing to install: it comes with pywui. The command adds <code>{"[plugins.${o.name}]"}</code> to <code>app.toml</code>.</p>
-            {!o.page.is_empty() && <><h2>Use it in the page</h2><app.copy.Command line={"import * as ${ident(o.name)} from \"${o.page}\""} /></>}
-            {!o.python.is_empty() && <><h2>Use it in Python</h2><app.copy.Command line={o.python} /></>}
             {o.systems == web.PHONES && <p>On a computer, the import works and the use raises an error you can catch. <a href="https://pywui.vercel.app/guide/platforms">One app, several systems</a></p>}
             {o.systems == web.COMPUTERS && <p>On a phone, pywui leaves it out: the same <code>app.toml</code> works.</p>}
+            <div class="prose">{web.readme_html(readme, web.Place {})}</div>
         </div>
         <aside>
             <dl><dt>Version</dt><dd>Same as pywui</dd><dt>Author</dt><dd>pywui</dd><dt>License</dt><dd>Apache-2.0</dd></dl>
             <ul class="links"><li><a href={"https://pywui.vercel.app/guide/${o.guide}"}>Documentation</a></li></ul>
         </aside>
     </article>
-}
-
-/// `window-state` -> `windowState`.
-fn ident(name: str) -> str {
-    let out = ""
-    let parts = name.split("-")
-    for i in 0..parts.len() { out.push(if i == 0 { parts[i].clone() } else { "${std.text.upper(parts[i][0..1].clone())}${parts[i][1..parts[i].len()]}" }) }
-    out
 }

@@ -12,7 +12,7 @@ pub fn page() -> html.Html needs { sql.Db } fails { sql.Error } {
             {for (id, name) in web.FRONTENDS {
                 <li>
                     <h2>{name}</h2>
-                    <app.copy.Command line={"uvx pywui-cli new my-app -t $id-ts"} />
+                    <code.Line lang="sh" text={"uvx pywui-cli new my-app -t $id-ts"} />
                     <p>For JavaScript, leave out <code>-ts</code>.</p>
                 </li>
             }}

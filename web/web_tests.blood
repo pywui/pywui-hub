@@ -73,3 +73,28 @@ test "names, dates and systems" {
     assert systems_of(["Operating System :: OS Independent"]) == "mwlai" && systems_of([]) == ""
     assert short_name("pywui-plugin-greeter") == "greeter" && short_name("pywui-my-tools") == "my-tools"
 }
+
+test "READMEs are tamed" {
+    let place = place_of("https://github.com/a/b/tree/main/x")
+    assert place.pictures == "https://raw.githubusercontent.com/a/b/main/x/" && place.links == "https://github.com/a/b/blob/main/x/"
+    assert place_of("https://github.com/a/b").links == "https://github.com/a/b/blob/HEAD/"
+    for other in ["https://evil.dev/a/b", "https://github.com/a", "https://github.com/a/../b", "https://github.com/a/b?x", "http://github.com/a/b"] { assert place_of(other).links.is_empty() }
+
+    let page = readme_html("<p align=\"center\"><img src=\"logo.svg\" width=\"9\" alt=\"Logo\"></p>\n\n# Name\n\nSee [this](docs/a.md), [that](#x) and `<b>`.\n<!-- hidden -->\n<https://a.dev>\n\n```sh\nuv add x # <b>\n```\n", place).as_str().to_owned()
+    assert page.contains("src=\"https://raw.githubusercontent.com/a/b/main/x/logo.svg\"") && page.contains("alt=\"Logo\"") && page.contains(" width=\"9\"")
+    assert page.contains("href=\"https://github.com/a/b/blob/main/x/docs/a.md\"") && page.contains("href=\"#x\"") && page.contains("href=\"https://a.dev\"")
+    assert page.contains("<code>&lt;b&gt;</code>") && !page.contains("hidden") && !page.contains("align") && !page.contains("<h1")
+    assert page.contains("<i class=\"f\">uv</i> <i class=\"s\">add</i>") && page.contains("<i class=\"c\"> # &lt;b&gt;</i>")
+
+    for bad in ["<script>alert(1)</script>", "<img src=\"javascript:alert(1)\" onerror=\"x\">", "<a href=\"javascript:x\">a</a>", "<img src='x' onerror='alert(1)'", "<<b>script>alert(1)</script>", "```html\n<script>x</script>", "<img src=\"a\" alt=\"](x)<script>\">", "[a](javascript:x)"] {
+        let made = readme_html(bad, place).as_str().to_owned()
+        assert !made.contains("<script") && !made.contains("=\"javascript") && !made.contains("<a href=\"javascript") && !made.contains("<img src='x'") && !made.contains("onerror=\"")
+    }
+    // Cut anywhere, it answers instead of trapping.
+    let all = "é <img src=\"a\"> `x <b` <!-- c --> <p> [a](b)\n```ts\nconst é = `a`\n```"
+    for i in 0..all.len() { if all.is_char_boundary(i) { let _ = readme_html(all[0..i].clone(), place) } }
+}
+
+test "each official plugin has its page" {
+    provide { std.sys.Host } { for o in officials() { assert official_readme(o.name).len() > 200 } }
+}
