@@ -116,6 +116,7 @@ test "the index lists only wheels for phones, with their fingerprints" {
         provide { gen.App, vein.Runtime } {
             for name in ["pydantic-core", "Pydantic_Core"] {
                 let res = http.call_exchange(http.TestReq.get("/simple/$name/"))
+                assert (res.header("Content-Type") ?? "").starts_with("text/html")
                 assert res.status == 200 && res.body_text()?.contains("arm64_v8a.whl#sha256=$sum\">pydantic_core-2.50.4-1-")
             }
             assert http.call_exchange(http.TestReq.get("/simple/requests/")).status == 404

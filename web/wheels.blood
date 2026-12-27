@@ -76,7 +76,8 @@ struct Kept { pub text: str, pub at: i64 }
 pub fn index_page(title: str, links: Vec<(str, str)>) -> http.Response {
     let out = "<!DOCTYPE html>\n<html><head><meta name=\"pypi:repository-version\" content=\"1.0\"><title>${html.escape_text(title)}</title></head><body>\n"
     for (href, name) in links { out.push("<a href=\"${html.escape_text(href)}\">${html.escape_text(name)}</a><br>\n") }
-    http.Response.text(200, "$out</body></html>\n").with_content_type("application/vnd.pypi.simple.v1+html")
+    // Installers take this type too, and a browser shows it instead of saving a file.
+    http.Response.text(200, "$out</body></html>\n").with_content_type("text/html; charset=utf-8")
 }
 
 pub fn packages(all: Vec<Wheel>) -> Vec<str> {
