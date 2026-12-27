@@ -1,0 +1,11 @@
+"use client"
+namespace app.copy
+
+/// A command to paste in a terminal.
+pub fn command(line: str) -> html.Html {
+    let (done, set_done) = use_state(false)
+    <div class="command">
+        <code>{line}</code>
+        <button type="button" onClick={() => { vein.copy(line); set_done(true) }}>{if done { "Copied" } else { "Copy" }}</button>
+    </div>
+}

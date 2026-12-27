@@ -1,0 +1,132 @@
+/// The tables, and every query on them.
+namespace web
+
+/// Each runs once, in order. Never change one that has run somewhere: add another.
+pub fn migrations() -> Vec<sql.Migration> needs { sql.Db } {
+    let id = if sql.Db.dialect() is .Postgres { "BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY" } else { "INTEGER PRIMARY KEY" }
+    [
+        sql.Migration { version: 1, name: "accounts", up: auth.schema() }
+        sql.Migration { version: 2, name: "links", up: auth.links_schema() }
+        sql.Migration { version: 3, name: "plugins", up: "CREATE TABLE plugins (name TEXT PRIMARY KEY, line TEXT NOT NULL, version TEXT NOT NULL, readme TEXT NOT NULL, author TEXT NOT NULL, license TEXT NOT NULL, python TEXT NOT NULL, home TEXT NOT NULL, repo TEXT NOT NULL, systems TEXT NOT NULL, downloads BIGINT NOT NULL, released BIGINT NOT NULL, checked BIGINT NOT NULL, hidden BIGINT NOT NULL)" }
+        sql.Migration { version: 4, name: "releases", up: "CREATE TABLE releases (plugin TEXT NOT NULL REFERENCES plugins(name) ON DELETE CASCADE, version TEXT NOT NULL, at BIGINT NOT NULL, yanked BIGINT NOT NULL, PRIMARY KEY (plugin, version))" }
+        sql.Migration { version: 5, name: "entries", up: "CREATE TABLE entries (id $id, kind TEXT NOT NULL, slug TEXT NOT NULL, name TEXT NOT NULL, line TEXT NOT NULL, about TEXT NOT NULL, url TEXT NOT NULL, repo TEXT NOT NULL, picture TEXT NOT NULL, systems TEXT NOT NULL, status TEXT NOT NULL, at BIGINT NOT NULL, user_id BIGINT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE, UNIQUE (kind, slug))" }
+    ]
+}
+
+/// A plugin that someone published on PyPI.
+@derive(sql.Row)
+pub struct Plugin {
+    /// The package's name, such as `pywui-plugin-greeter`.
+    pub name: str
+    pub line: str
+    pub version: str
+    pub readme: str
+    pub author: str
+    pub license: str
+    pub python: str
+    pub home: str
+    pub repo: str
+    pub systems: str
+    pub downloads: i64
+    pub released: i64
+}
+
+/// What goes after `pywui add`.
+pub fn Plugin.short(p: Plugin) -> str { short_name(p.name) }
+pub fn short_name(package: str) -> str {
+    for lead in ["pywui-plugin-", "pywui-"] { if package.starts_with(lead) { return package[lead.len()..package.len()].clone() } }
+    package.clone()
+}
+
+@derive(sql.Row)
+pub struct Release { pub version: str, pub at: i64, pub yanked: i64 }
+
+/// An app or a template that someone added. Shown once a reviewer has looked at it.
+@derive(sql.Row)
+pub struct Entry {
+    pub id: i64
+    pub kind: str
+    pub slug: str
+    pub name: str
+    pub line: str
+    pub about: str
+    pub url: str
+    pub repo: str
+    pub picture: str
+    pub systems: str
+    /// `waiting`, `shown` or `refused`.
+    pub status: str
+    pub at: i64
+    pub by: str
+}
+
+pub fn plugins() -> Vec<Plugin> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT name, line, version, '' AS readme, author, license, python, home, repo, systems, downloads, released FROM plugins WHERE hidden = 0 ORDER BY downloads DESC, name LIMIT 2000".query_as<Plugin>()?
+}
+
+pub fn plugin(name: str) -> Option<Plugin> needs { sql.Db } fails { sql.Error } {
+    let found = sql"SELECT name, line, version, readme, author, license, python, home, repo, systems, downloads, released FROM plugins WHERE name = $name AND hidden = 0".query_as<Plugin>()?
+    if found.is_empty() { .None } else { .Some(found[0].clone()) }
+}
+
+/// Whether it was read before, hidden ones too: what a reviewer took down stays away.
+pub fn knows(name: str) -> bool needs { sql.Db } fails { sql.Error } { !sql"SELECT name FROM plugins WHERE name = $name".query_as<Name>()?.is_empty() }
+
+pub fn releases(name: str) -> Vec<Release> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT version, at, yanked FROM releases WHERE plugin = $name ORDER BY at DESC LIMIT 50".query_as<Release>()?
+}
+
+/// Names of those that were looked at the longest ago.
+pub fn oldest_checked(count: i64) -> Vec<str> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT name FROM plugins WHERE hidden = 0 ORDER BY checked LIMIT $count".query_as<Name>()?.map({ n => n.name.clone() })
+}
+@derive(sql.Row)
+struct Name { pub name: str }
+
+pub fn save_plugin(p: Plugin, all: Vec<Release>) needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let at = now()
+    let _ = sql"INSERT INTO plugins(name, line, version, readme, author, license, python, home, repo, systems, downloads, released, checked, hidden) VALUES(${p.name}, ${p.line}, ${p.version}, ${p.readme}, ${p.author}, ${p.license}, ${p.python}, ${p.home}, ${p.repo}, ${p.systems}, ${p.downloads}, ${p.released}, $at, 0) ON CONFLICT (name) DO UPDATE SET line = excluded.line, version = excluded.version, readme = excluded.readme, author = excluded.author, license = excluded.license, python = excluded.python, home = excluded.home, repo = excluded.repo, systems = excluded.systems, downloads = excluded.downloads, released = excluded.released, checked = excluded.checked".exec()?
+    for r in all {
+        let _ = sql"INSERT INTO releases(plugin, version, at, yanked) VALUES(${p.name}, ${r.version}, ${r.at}, ${r.yanked}) ON CONFLICT (plugin, version) DO UPDATE SET yanked = excluded.yanked".exec()?
+    }
+}
+
+/// For one that is gone from PyPI, or that a reviewer took down.
+pub fn hide_plugin(name: str) needs { sql.Db } fails { sql.Error } { let _ = sql"UPDATE plugins SET hidden = 1 WHERE name = $name".exec()? }
+
+pub fn entries(kind: str) -> Vec<Entry> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT e.id, e.kind, e.slug, e.name, e.line, e.about, e.url, e.repo, e.picture, e.systems, e.status, e.at, u.name AS by FROM entries e JOIN auth_users u ON u.id = e.user_id WHERE e.kind = $kind AND e.status = 'shown' ORDER BY e.at DESC LIMIT 500".query_as<Entry>()?
+}
+
+pub fn entry(kind: str, slug: str) -> Option<Entry> needs { sql.Db } fails { sql.Error } {
+    for e in entries(kind)? { if e.slug == slug { return .Some(e.clone()) } }
+    .None
+}
+
+pub fn entries_of(user: i64) -> Vec<Entry> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT e.id, e.kind, e.slug, e.name, e.line, e.about, e.url, e.repo, e.picture, e.systems, e.status, e.at, u.name AS by FROM entries e JOIN auth_users u ON u.id = e.user_id WHERE e.user_id = $user ORDER BY e.at DESC LIMIT 200".query_as<Entry>()?
+}
+
+pub fn waiting() -> Vec<Entry> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT e.id, e.kind, e.slug, e.name, e.line, e.about, e.url, e.repo, e.picture, e.systems, e.status, e.at, u.name AS by FROM entries e JOIN auth_users u ON u.id = e.user_id WHERE e.status = 'waiting' ORDER BY e.at LIMIT 200".query_as<Entry>()?
+}
+
+/// False when the name is taken.
+pub fn add_entry(user: i64, e: Entry) -> bool needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let at = now()
+    let same = sql"SELECT slug AS name FROM entries WHERE kind = ${e.kind} AND slug = ${e.slug}".query_as<Name>()?
+    if !same.is_empty() || (e.kind == "app" && examples().any({ x => x.slug == e.slug })) { return false }
+    let _ = sql"INSERT INTO entries(kind, slug, name, line, about, url, repo, picture, systems, status, at, user_id) VALUES(${e.kind}, ${e.slug}, ${e.name}, ${e.line}, ${e.about}, ${e.url}, ${e.repo}, ${e.picture}, ${e.systems}, 'waiting', $at, $user)".exec()?
+    true
+}
+
+pub fn decide(id: i64, status: str) needs { sql.Db } fails { sql.Error } { let _ = sql"UPDATE entries SET status = $status WHERE id = $id".exec()? }
+pub fn remove_entry(id: i64, user: i64) needs { sql.Db } fails { sql.Error } { let _ = sql"DELETE FROM entries WHERE id = $id AND user_id = $user".exec()? }
+
+/// The person whose address is ADMIN_EMAIL, once they confirmed it.
+pub fn is_reviewer(who: auth.User) -> bool needs { sql.Db, std.sys.Env } fails { sql.Error } {
+    let wanted = std.sys.Env.var("ADMIN_EMAIL") ?? ""
+    !wanted.is_empty() && std.text.lower(who.email) == std.text.lower(wanted) && auth.is_verified(who)?
+}
+
+fn now() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1_000_000_000 }

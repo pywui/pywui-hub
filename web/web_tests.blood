@@ -1,0 +1,61 @@
+/// `vein test` runs these against a database in memory.
+namespace web
+
+priv fn send(action: str, body: str, cookie: str) -> http.TestReq {
+    http.TestReq.post("/_vein/action/$action").host("x.dev").header("Origin", "http://x.dev").header("Cookie", cookie).body_text(body)
+}
+
+priv fn joined(name: str) -> str needs { http.Exchange } {
+    let res = http.call_exchange(send("app.join.join", "name=$name&email=$name%40example.com&password=correct+horse", ""))
+    let line = (res.header("Set-Cookie") ?? "").to_owned()
+    line.split(";")[0].clone()
+}
+
+test "an app shows once someone has looked at it" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let _ = sql.migrate(migrations())?
+        provide { gen.App, vein.Runtime } {
+            let good = "kind=app&name=Tea+Time&line=Brews&repo=https%3A%2F%2Fgithub.com%2Fa%2Fb&on-m=on&on-a=on"
+            assert http.call_exchange(send("app.add.entry", good, "")).status == 401
+            let ada = joined("ada")
+            assert http.call_exchange(send("app.add.entry", good.replace("https%3A%2F%2F", "javascript%3A"), ada)).body_text()?.contains("Links start with https://")
+            assert http.call_exchange(send("app.add.entry", good, ada)).body_text()?.contains("waiting for a look")
+            assert http.call_exchange(send("app.add.entry", good, ada)).body_text()?.contains("already is one")
+            assert http.call_exchange(http.TestReq.get("/apps/tea-time")).status == 404
+            // Nobody but the reviewer decides, and nobody else can remove it.
+            let bob = joined("bob")
+            assert http.call_exchange(send("app.review.decide", "id=1&status=shown", bob)).status == 404
+            let _ = http.call_exchange(send("app.account.remove", "id=1", bob))
+            assert waiting()?.len() == 1
+            decide(1, "shown")?
+            let page = http.call_exchange(http.TestReq.get("/apps/tea-time")).body_text()?
+            assert page.contains("Tea Time") && page.contains("Works on macOS, Android")
+        }
+    }
+}
+
+test "a plugin's README can't bring a script" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let _ = sql.migrate(migrations())?
+        save_plugin(Plugin { name: "pywui-plugin-x", line: "Does x", version: "1.0", readme: "# X\n<script>alert(1)</script> [a](javascript:alert(1))", author: "Ada", license: "MIT", python: "", home: "", repo: "", systems: "ml", downloads: 1234, released: 1_798_379_610 }, [Release { version: "1.0", at: 1_798_379_610, yanked: 0 }])?
+        provide { gen.App, vein.Runtime } {
+            let page = http.call_exchange(http.TestReq.get("/plugins/pywui-plugin-x")).body_text()?
+            assert page.contains("uv run pywui add x") && page.contains("1,234") && page.contains("2026-12-27")
+            assert !page.contains("<script>alert") && !page.contains("href=\"javascript")
+            assert http.call_exchange(http.TestReq.get("/")).body_text()?.contains("/plugins/pywui-plugin-x")
+            hide_plugin("pywui-plugin-x")?
+            assert plugin("pywui-plugin-x")? is .None && knows("pywui-plugin-x")?
+            assert http.call_exchange(http.TestReq.post("/api/found").body_text("[]")).status == 401
+        }
+    }
+}
+
+test "names, dates and systems" {
+    assert package_name(" Pywui_Plugin.X ") is .Some(n) && n == "pywui-plugin-x"
+    for bad in ["", "../x", "a b", "-x", "é"] { assert package_name(bad) is .None }
+    assert seconds("1970-01-02T00:00:01Z") == 86_401 && seconds("2026-12-27T13:53:30.977Z") == 1_798_379_610 && seconds("x") == 0
+    assert ui.day(seconds("2028-02-29T12:00:00Z")) == "2028-02-29" && ui.day(seconds("2027-01-01T00:00:00Z")) == "2027-01-01"
+    assert systems_of(["Operating System :: Microsoft :: Windows", "Operating System :: MacOS"]) == "mw"
+    assert systems_of(["Operating System :: OS Independent"]) == "mwlai" && systems_of([]) == ""
+    assert short_name("pywui-plugin-greeter") == "greeter" && short_name("pywui-my-tools") == "my-tools"
+}

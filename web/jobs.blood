@@ -1,0 +1,8 @@
+/// Work that runs by itself. `NAME_EVERY` says how often, in seconds.
+namespace jobs
+
+pub const REFRESH_EVERY: u64 = 3600
+
+/// New versions of the plugins that were looked at the longest ago. New plugins come from
+/// .github/workflows/discover.yml.
+pub fn refresh() needs { sql.Db, std.sys.Clock, vein.Outbound } fails { sql.Error } { web.refresh(10)? }

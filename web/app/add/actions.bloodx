@@ -1,0 +1,52 @@
+/// Anyone can send these requests, so each one checks what it is given and who is asking.
+namespace app.add
+
+/// No account is needed: PyPI knows who published the package, and only what it says is kept.
+pub fn plugin(ctx: vein.Ctx, form: vein.Form) -> html.Html needs { sql.Db, std.sys.Clock, vein.Outbound, vein.Limits } fails { sql.Error } {
+    let typed = form.text("name")
+    let name = web.package_name(typed) ?? return plugin_form(typed, "That can't be the name of a package. Use letters, digits and hyphens.")
+    if web.official(web.short_name(name)) is .Some(_) && !name.starts_with("pywui-") { return <p role="status"><strong>{name}</strong> comes with pywui: <vein.Link href={to.plugins.name(name)}>see how to turn it on</vein.Link>.</p> }
+    if !vein.allow("plugin ${ctx.ip()}", 20, 3600) { return plugin_form(typed, "That's a lot of plugins for one hour. Try again later.") }
+    match web.read_package(name)? {
+        .Added(n) => if web.plugin(n)? is .None { <p role="status">A reviewer took <strong>{n}</strong> down, so it doesn't show here.</p> } else { <p role="status"><strong>{n}</strong> is here: <vein.Link href={to.plugins.name(n)}>see its page</vein.Link>. The list shows it within five minutes.</p> }
+        .Missing => plugin_form(typed, "PyPI has no package called $name. Publish it with `uv publish`, then add it.")
+        .Other => plugin_form(typed, "$name isn't made for pywui. Its name should start with pywui-plugin-, or it should need pywui.")
+        .Later => plugin_form(typed, "PyPI didn't answer. Try again in a minute.")
+    }
+}
+
+pub fn entry(ctx: vein.Ctx, form: vein.Form) -> html.Html needs { sql.Db, std.sys.Clock, vein.Limits } fails { sql.Error, vein.Halt } {
+    let who = auth.require(ctx)?
+    let kind = if form.text("kind") == "template" { "template" } else { "app" }
+    let (name, line, about) = (form.text("name"), form.text("line"), form.text("about"))
+    if name.is_empty() || line.is_empty() { return entry_form(kind, form, "Give it a name, and say what it does.") }
+    if name.len() > 200 || line.len() > 600 || about.len() > 30_000 { return entry_form(kind, form, "That's too long.") }
+    let slug = slug_of(name)
+    if slug.is_empty() { return entry_form(kind, form, "Use some letters or digits in the name: its address is made from them.") }
+    for field in ["repo", "url", "picture"] {
+        let link = form.text(field)
+        if !link.is_empty() && !web_address(link) { return entry_form(kind, form, "Links start with https:// and have no spaces.") }
+    }
+    if form.text("repo").is_empty() && (kind == "template" || form.text("url").is_empty()) { return entry_form(kind, form, "Add a link, so that people can find it.") }
+    let systems = ""
+    for s in ["m", "w", "l", "a", "i"] { if form.has("on-$s") { systems.push(s) } }
+    if systems.is_empty() { return entry_form(kind, form, "Say where it runs.") }
+    if !vein.allow("entry ${who.id}", 10, 86_400) { return entry_form(kind, form, "That's a lot for one day. Try again tomorrow.") }
+    let e = web.Entry { id: 0, kind: kind.clone(), slug, name: name.clone(), line, about, url: form.text("url"), repo: form.text("repo"), picture: form.text("picture"), systems, status: "", at: 0, by: "" }
+    if !web.add_entry(who.id, e)? { return entry_form(kind, form, "There already is one with that name.") }
+    <p role="status"><strong>{name}</strong> is waiting for a look. <vein.Link href={to.account()}>Your account</vein.Link> says when it shows.</p>
+}
+
+fn slug_of(name: str) -> str {
+    let out = ""
+    for c in std.text.lower(name).chars() {
+        if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') { std.text.push_char(mut out, c) } else if !out.is_empty() && !out.ends_with("-") { out.push("-") }
+    }
+    if out.ends_with("-") { out[0..out.len() - 1].clone() } else { out }
+}
+
+fn web_address(link: str) -> bool {
+    if !link.starts_with("https://") || link.len() < 12 || link.len() > 300 { return false }
+    for i in 0..link.len() { if link.byte(i) <= ' ' || link.byte(i) == '"' || link.byte(i) == '<' || link.byte(i) == '\\' { return false } }
+    true
+}

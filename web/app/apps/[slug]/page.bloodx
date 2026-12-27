@@ -1,0 +1,33 @@
+namespace app.apps.slug
+
+pub const REVALIDATE: u64 = 300
+pub fn static_params() -> Vec<vein.Params> { [vein.Params.of([("slug", e.slug.clone())]) for e in web.examples()] }
+
+fn find(slug: str) -> Option<web.Entry> needs { sql.Db } fails { sql.Error } {
+    for e in web.examples() { if e.slug == slug { return .Some(e.clone()) } }
+    web.entry("app", slug)?
+}
+
+pub fn metadata(params: vein.Params) -> vein.Metadata needs { sql.Db } fails { sql.Error } {
+    if find(params.get("slug"))? is .Some(e) { vein.Metadata { title: "${e.name}, made with pywui", description: e.line.clone(), image: e.picture.clone() } } else { vein.Metadata {} }
+}
+
+pub fn page(params: vein.Params) -> html.Html needs { sql.Db } fails { sql.Error, vein.Halt } {
+    let e = find(params.get("slug"))? ?? fail vein.Halt.NotFound
+    <article class="wide split">
+        <div>
+            <h1>{e.name}</h1>
+            <p class="lead">{e.line}</p>
+            <ui.Systems on={e.systems} />
+            {!e.picture.is_empty() && <img class="shot" src={e.picture} alt={"${e.name}, a screenshot"} />}
+            {!e.about.is_empty() && <div class="prose">{html.Html.raw_trusted(md.to_html_with(e.about, md.Options.gfm()))}</div>}
+        </div>
+        <aside>
+            <dl><dt>Made by</dt><dd>{e.by}</dd></dl>
+            <ul class="links">
+                {!e.url.is_empty() && <li><a href={e.url} rel="nofollow">Website</a></li>}
+                {!e.repo.is_empty() && <li><a href={e.repo} rel="nofollow">Source code</a></li>}
+            </ul>
+        </aside>
+    </article>
+}

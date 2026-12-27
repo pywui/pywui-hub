@@ -1,0 +1,162 @@
+/// Reads PyPI. Packages stay there: this site finds them and shows them.
+namespace web
+
+@derive(std.Json)
+struct Info {
+    name: str
+    summary: Option<str>
+    version: str
+    description: Option<str>
+    author: Option<str>
+    author_email: Option<str>
+    license: Option<str>
+    license_expression: Option<str>
+    requires_python: Option<str>
+    home_page: Option<str>
+    project_urls: Option<Map<str, str>>
+    classifiers: Vec<str>
+    requires_dist: Option<Vec<str>>
+}
+@derive(std.Json)
+struct File { upload_time_iso_8601: str, yanked: bool }
+@derive(std.Json)
+struct Project { info: Info, releases: Map<str, Vec<File>> }
+
+@derive(std.Json)
+struct Recent { last_month: i64 }
+@derive(std.Json)
+struct Stats { data: Recent }
+
+@derive(Eq, Show)
+pub enum Found {
+    /// The name PyPI has for it.
+    Added(str)
+    Missing
+    /// It exists, but it isn't for pywui.
+    Other
+    /// PyPI didn't answer.
+    Later
+}
+
+/// `Greeter_x` -> `greeter-x`, as PyPI compares names; `None` for what can't be a name.
+pub fn package_name(typed: str) -> Option<str> {
+    let name = std.text.lower(typed.trim()).replace("_", "-").replace(".", "-")
+    if name.is_empty() || name.len() > 100 || name.starts_with("-") || name.ends_with("-") { return .None }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') { return .None }
+    }
+    .Some(name)
+}
+
+/// The parts of pywui itself.
+const OWN: [str; 3] = ["pywui", "pywui-cli", "pywui-core"]
+
+/// Adds a package, or brings it up to date.
+pub fn read_package(name: str) -> Found needs { sql.Db, std.sys.Clock, vein.Outbound } fails { sql.Error } {
+    if OWN.to_vec().contains(name) { return .Other }
+    let (status, body) = ask("https://pypi.org/pypi/$name/json", "application/json", 20_000_000)
+    if status == 404 { return .Missing }
+    if status != 200 { return .Later }
+    let p = std.json.decode_bytes<Project>(body) ?? return .Later
+    if !for_pywui(p.info) { return .Other }
+
+    let all: Vec<Release> = []
+    for (version, files) in p.releases.entries() {
+        if files.is_empty() { continue }
+        all.push(Release { version: version.clone(), at: seconds(files[0].upload_time_iso_8601), yanked: if files.all({ f => f.yanked }) { 1 } else { 0 } })
+    }
+    let released: i64 = 0
+    for r in all { if r.at > released { released = r.at } }
+
+    let downloads: i64 = 0
+    let (counted, stats) = ask("https://pypistats.org/api/packages/$name/recent", "application/json", 100_000)
+    if counted == 200 { downloads = (std.json.decode_bytes<Stats>(stats) ?? Stats { data: Recent { last_month: 0 } }).data.last_month }
+
+    let i = p.info.clone()
+    save_plugin(Plugin {
+        name: name.clone(), line: short(i.summary ?? "", 300), version: short(i.version, 60), readme: short(i.description ?? "", 200_000)
+        author: short(author_of(i), 120), license: short(first_line(i.license_expression ?? i.license ?? ""), 60), python: short(i.requires_python ?? "", 60)
+        home: link_of(i, ["documentation", "docs", "homepage", "home"], i.home_page ?? "")
+        repo: link_of(i, ["source", "repository", "source code", "github", "code"], "")
+        systems: systems_of(i.classifiers), downloads, released
+    }, all)?
+    .Added(name.clone())
+}
+
+/// A package made for pywui says so in its name or in what it needs.
+fn for_pywui(i: Info) -> bool {
+    if std.text.lower(i.name).starts_with("pywui-") { return true }
+    for need in i.requires_dist ?? [] {
+        let rest = std.text.lower(need)
+        if rest.starts_with("pywui") && (rest.len() == 5 || !(rest.byte(5) == '-' || rest.byte(5) == '_' || (rest.byte(5) >= 'a' && rest.byte(5) <= 'z'))) { return true }
+    }
+    false
+}
+
+/// Reads again those that were read the longest ago.
+pub fn refresh(count: i64) needs { sql.Db, std.sys.Clock, vein.Outbound } fails { sql.Error } {
+    for name in oldest_checked(count)? { if read_package(name)? == Found.Missing { hide_plugin(name)? } }
+}
+
+fn ask(url: str, accept: str, most: u64) -> (u16, Vec<u8>) needs { vein.Outbound } {
+    let plain = http.ClientRequest.get(url).with_timeout(http.ClientTimeout { total_ms: 20_000 }).with_max_response_bytes(most)
+    let ready = (try plain.with_header("Accept", accept)).ok() ?? return (0, [])
+    let res = provide { http.DnsLookup, http.ClientFetch(http.ClientFetchConfig.default()) } {
+        (try http.Client.execute(ready)).ok() ?? return (0, [])
+    }
+    (res.status, res.body.clone())
+}
+
+/// `2026-12-26T10:20:30.1Z` in seconds since 1970.
+pub fn seconds(at: str) -> i64 {
+    if at.len() < 19 { return 0 }
+    let (y, m, d) = (part(at, 0, 4), part(at, 5, 7), part(at, 8, 10))
+    // Days since 1970, counting years from March so that a leap day comes last.
+    let year = if m <= 2 { y - 1 } else { y }
+    let month = if m > 2 { m - 3 } else { m + 9 }
+    let days = 365 * year + year / 4 - year / 100 + year / 400 + (153 * month + 2) / 5 + d - 1 - 719_468
+    days * 86_400 + part(at, 11, 13) * 3600 + part(at, 14, 16) * 60 + part(at, 17, 19)
+}
+
+fn part(s: str, from: u64, to: u64) -> i64 { std.num.parse_i64(s[from..to].clone()) ?? 0 }
+
+pub fn systems_of(classifiers: Vec<str>) -> str {
+    let found = ""
+    for c in classifiers {
+        if !c.starts_with("Operating System :: ") { continue }
+        if c.contains("OS Independent") { return EVERYWHERE.clone() }
+        for (word, letter) in [("MacOS", "m"), ("Windows", "w"), ("Linux", "l"), ("Android", "a"), ("iOS", "i")] {
+            if c.contains(word) && !found.contains(letter) { found.push(letter) }
+        }
+    }
+    // Always in the same order.
+    let out = ""
+    for letter in ["m", "w", "l", "a", "i"] { if found.contains(letter) { out.push(letter) } }
+    out
+}
+
+fn author_of(i: Info) -> str {
+    let name = (i.author ?? "").clone()
+    if !name.is_empty() { return name }
+    // `Ada <ada@example.com>`: the name alone. An address on its own isn't shown.
+    let mail = i.author_email ?? ""
+    let end = mail.find("<") ?? return ""
+    mail[0..end].trim().replace("\"", "")
+}
+
+fn link_of(i: Info, names: Vec<str>, other: str) -> str {
+    let urls: Map<str, str> = i.project_urls ?? Map.new()
+    for want in names { for (name, url) in urls.entries() { if std.text.lower(name) == want && url.starts_with("https://") { return short(url, 500) } } }
+    if other.starts_with("https://") { short(other, 500) } else { "" }
+}
+
+fn first_line(s: str) -> str { s.split("\n")[0].trim().clone() }
+
+/// At most `most` bytes, never half a character.
+fn short(s: str, most: u64) -> str {
+    if s.len() <= most { return s.clone() }
+    let end = most
+    while !s.is_char_boundary(end) { end -= 1 }
+    s[0..end].clone()
+}

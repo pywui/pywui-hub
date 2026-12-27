@@ -1,0 +1,26 @@
+namespace app.templates
+
+pub const REVALIDATE: u64 = 300
+pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Templates for pywui", description: "Start a pywui app with the frontend you know" } }
+
+pub fn page() -> html.Html needs { sql.Db } fails { sql.Error } {
+    let theirs = web.entries("template")?
+    <div class="wide">
+        <h1>Start with the frontend you know</h1>
+        <p class="lead">One command makes the project: a window, Python behind it, and a page that looks at home on a computer and a phone.</p>
+        <ul class="starts">
+            {for (id, name) in web.FRONTENDS {
+                <li>
+                    <h2>{name}</h2>
+                    <app.copy.Command line={"uvx pywui-cli new my-app -t $id-ts"} />
+                    <p>For JavaScript, leave out <code>-ts</code>.</p>
+                </li>
+            }}
+        </ul>
+        {!theirs.is_empty() && <>
+            <h2>From other people</h2>
+            <ul class="apps">{for e in theirs { <li><a href={e.repo} rel="nofollow"><strong>{e.name}</strong><span class="what">{e.line}</span></a><ui.Systems on={e.systems} /><small>by {e.by}</small></li> }}</ul>
+        </>}
+        <p><vein.Link href={"/add?kind=template"} class="button">Add a template</vein.Link></p>
+    </div>
+}

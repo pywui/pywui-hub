@@ -1,0 +1,14 @@
+/// The messages this app sends.
+namespace web
+
+fn site() -> str needs { std.sys.Env } { std.sys.Env.var("SITE_URL") ?? "http://localhost:3000" }
+
+pub fn mail_verify(who: auth.User, token: str) needs { vein.Mailer } fails { vein.MailError } {
+    let link = "${site()}/verify?token=$token"
+    vein.send_mail(vein.Mail { to: who.email.clone(), subject: "Confirm your address", text: "Hello ${who.name},\n\nopen this link to confirm your address:\n$link" })?
+}
+
+pub fn mail_reset(email: str, token: str) needs { vein.Mailer } fails { vein.MailError } {
+    let link = "${site()}/reset?token=$token"
+    vein.send_mail(vein.Mail { to: email.clone(), subject: "Choose a new password", text: "Open this link within an hour to choose a new password:\n$link\n\nIf you didn't ask for it, do nothing." })?
+}

@@ -1,0 +1,12 @@
+namespace app.account
+
+pub fn leave(ctx: vein.Ctx, mut cookies: vein.Cookies) needs { sql.Db } fails { sql.Error, vein.Halt } {
+    auth.sign_out(ctx, mut cookies)?
+    fail vein.Halt.Redirect("/")
+}
+
+/// Only the person who added it can.
+pub fn remove(ctx: vein.Ctx, form: vein.Form) needs { sql.Db, std.sys.Clock } fails { sql.Error, vein.Halt } {
+    let who = auth.require(ctx)?
+    web.remove_entry(std.num.parse_i64(form.text("id")) ?? fail vein.Halt.NotFound, who.id)?
+}

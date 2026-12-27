@@ -1,0 +1,30 @@
+namespace app.review
+
+pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Waiting for a look", robots: "noindex" } }
+
+pub fn page(ctx: vein.Ctx) -> html.Html needs { sql.Db, std.sys.Clock, std.sys.Env } fails { sql.Error, vein.Halt } {
+    let who = auth.require(ctx)?
+    if !web.is_reviewer(who)? { fail vein.Halt.NotFound }
+    let all = web.waiting()?
+    <div class="wide narrow">
+        <h1>Waiting for a look</h1>
+        {all.is_empty() && <p>Nothing is waiting.</p>}
+        {for e in all {
+            <article class="look">
+                <h2>{e.name}</h2>
+                <p>{e.kind} by {e.by}</p>
+                <p>{e.line}</p>
+                <ui.Systems on={e.systems} />
+                <ul class="links">{for link in [e.repo.clone(), e.url.clone(), e.picture.clone()] { if !link.is_empty() { <li><a href={link} rel="nofollow noreferrer">{link}</a></li> } }}</ul>
+                {!e.about.is_empty() && <pre>{e.about}</pre>}
+                <form action={action.review.decide}>
+                    <input type="hidden" name="id" value={e.id} />
+                    <button name="status" value="shown">Show it</button>
+                    <button name="status" value="refused" class="quiet">Refuse</button>
+                </form>
+            </article>
+        }}
+        <h2>Take a plugin down</h2>
+        <form class="line" action={action.review.hide}><input name="name" aria-label="Package" placeholder="pywui-plugin-something" required /><button>Hide plugin</button></form>
+    </div>
+}

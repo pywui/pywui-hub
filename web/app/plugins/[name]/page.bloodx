@@ -1,0 +1,77 @@
+namespace app.plugins.name
+
+pub const REVALIDATE: u64 = 300
+
+pub fn static_params() -> Vec<vein.Params> { [vein.Params.of([("name", o.name.clone())]) for o in web.officials()] }
+
+pub fn metadata(params: vein.Params) -> vein.Metadata needs { sql.Db } fails { sql.Error } {
+    let name = params.get("name")
+    if web.official(name) is .Some(o) { return vein.Metadata { title: "$name for pywui", description: o.what.clone() } }
+    if web.plugin(name)? is .Some(p) { return vein.Metadata { title: "${p.name} for pywui", description: p.line.clone() } }
+    vein.Metadata {}
+}
+
+pub fn page(params: vein.Params) -> html.Html needs { sql.Db } fails { sql.Error, vein.Halt } {
+    let name = params.get("name")
+    if web.official(name) is .Some(o) { return <Built o={o} /> }
+    let p = web.plugin(name)? ?? fail vein.Halt.NotFound
+    let all = web.releases(name)?
+    <article class="wide split">
+        <div>
+            <h1>{p.short()}</h1>
+            <p class="lead">{p.line}</p>
+            <ui.Systems on={p.systems} />
+            <h2>Add it to your app</h2>
+            <app.copy.Command line={"uv add ${p.name}"} />
+            <app.copy.Command line={"uv run pywui add ${p.short()}"} />
+            {!p.readme.trim().is_empty() && <div class="prose">{html.Html.raw_trusted(md.to_html_with(p.readme, md.Options.gfm()))}</div>}
+        </div>
+        <aside>
+            <dl>
+                <dt>Version</dt><dd>{p.version}</dd>
+                <dt>Released</dt><dd>{ui.day(p.released)}</dd>
+                {p.downloads > 0 && <><dt>Downloads last month</dt><dd>{ui.count(p.downloads)}</dd></>}
+                {!p.author.is_empty() && <><dt>Author</dt><dd>{p.author}</dd></>}
+                {!p.license.is_empty() && <><dt>License</dt><dd>{p.license}</dd></>}
+                {!p.python.is_empty() && <><dt>Python</dt><dd>{p.python}</dd></>}
+            </dl>
+            <ul class="links">
+                <li><a href={"https://pypi.org/project/${p.name}/"}>PyPI</a></li>
+                {!p.repo.is_empty() && <li><a href={p.repo} rel="nofollow">Source code</a></li>}
+                {!p.home.is_empty() && <li><a href={p.home} rel="nofollow">Website</a></li>}
+            </ul>
+            {all.len() > 1 && <details><summary>{"${all.len()} versions"}</summary><ol class="versions">{for r in all { <li>{r.version}{r.yanked == 1 && <em> withdrawn</em>} <span>{ui.day(r.at)}</span></li> }}</ol></details>}
+            <p class="care">Anyone can publish on PyPI. A plugin runs with the rights of your app, so read its source first.</p>
+        </aside>
+    </article>
+}
+
+/// A plugin that pywui brings: there is nothing to install.
+fn built(o: web.Official) -> html.Html {
+    <article class="wide split">
+        <div>
+            <h1>{o.name}</h1>
+            <p class="lead">{o.what}</p>
+            <ui.Systems on={o.systems} />
+            <h2>Turn it on</h2>
+            <app.copy.Command line={"uv run pywui add ${o.name}"} />
+            <p>Nothing to install: it comes with pywui. The command adds <code>{"[plugins.${o.name}]"}</code> to <code>app.toml</code>.</p>
+            {!o.page.is_empty() && <><h2>Use it in the page</h2><app.copy.Command line={"import * as ${ident(o.name)} from \"${o.page}\""} /></>}
+            {!o.python.is_empty() && <><h2>Use it in Python</h2><app.copy.Command line={o.python} /></>}
+            {o.systems == web.PHONES && <p>On a computer, the import works and the use raises an error you can catch. <a href="https://pywui.vercel.app/guide/platforms">One app, several systems</a></p>}
+            {o.systems == web.COMPUTERS && <p>On a phone, pywui leaves it out: the same <code>app.toml</code> works.</p>}
+        </div>
+        <aside>
+            <dl><dt>Version</dt><dd>Same as pywui</dd><dt>Author</dt><dd>pywui</dd><dt>License</dt><dd>Apache-2.0</dd></dl>
+            <ul class="links"><li><a href={"https://pywui.vercel.app/guide/${o.guide}"}>Documentation</a></li></ul>
+        </aside>
+    </article>
+}
+
+/// `window-state` -> `windowState`.
+fn ident(name: str) -> str {
+    let out = ""
+    let parts = name.split("-")
+    for i in 0..parts.len() { out.push(if i == 0 { parts[i].clone() } else { "${std.text.upper(parts[i][0..1].clone())}${parts[i][1..parts[i].len()]}" }) }
+    out
+}

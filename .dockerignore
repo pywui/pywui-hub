@@ -1,0 +1,9 @@
+.git
+.vercel
+**/.blood
+**/.vein
+**/out
+**/node_modules
+**/.env
+**/.env.local
+**/*.db*

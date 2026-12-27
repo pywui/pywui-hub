@@ -1,0 +1,50 @@
+namespace app.add
+
+pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Add to Pywui Hub" } }
+
+pub fn page(ctx: vein.Ctx) -> html.Html needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let kind = if (ctx.query("kind") ?? "") == "template" { "template" } else { "app" }
+    let who = auth.user(ctx)?
+    <div class="wide narrow">
+        <h1>Add yours</h1>
+        <section>
+            <h2>A plugin</h2>
+            <p>Publish it on PyPI as <code>pywui-plugin-something</code>. It shows up here within a day. To see it right away, say its name:</p>
+            <PluginForm name="" problem="" />
+        </section>
+        <section>
+            <h2>{if kind == "app" { "An app" } else { "A template" }}</h2>
+            <p>{if kind == "app" { <>Or add <vein.Link href="/add?kind=template">a template</vein.Link>.</> } else { <>Or add <vein.Link href="/add?kind=app">an app</vein.Link>.</> }}</p>
+            {if who is .Some(_) { <EntryForm kind={kind} given={vein.Form.parse("")} problem="" /> } else { <p><vein.Link href={to.login()}>Sign in</vein.Link> or <vein.Link href={to.join()}>make an account</vein.Link> first, so that you can change it later.</p> }}
+        </section>
+    </div>
+}
+
+pub fn plugin_form(name: str, problem: str) -> html.Html {
+    <form class="line" action={action.add.plugin}>
+        {!problem.is_empty() && <p role="alert">{problem}</p>}
+        <input name="name" value={name} aria-label="Name on PyPI" placeholder="pywui-plugin-something" maxlength="100" autocapitalize="off" spellcheck="false" required />
+        <button>Add plugin</button>
+    </form>
+}
+
+pub fn entry_form(kind: str, given: vein.Form, problem: str) -> html.Html {
+    <form class="stack" action={action.add.entry}>
+        {!problem.is_empty() && <p role="alert">{problem}</p>}
+        <input type="hidden" name="kind" value={kind} />
+        <label>Name <input name="name" value={given.text("name")} maxlength="60" required /></label>
+        <label>What it does, in one line <input name="line" value={given.text("line")} maxlength="160" required /></label>
+        <label>Source code <input name="repo" type="url" value={given.text("repo")} placeholder="https://github.com/you/app" maxlength="300" required={kind == "template"} /></label>
+        {kind == "app" && <>
+            <label>Website or download <input name="url" type="url" value={given.text("url")} maxlength="300" /></label>
+            <label>Address of a screenshot <input name="picture" type="url" value={given.text("picture")} maxlength="300" /></label>
+            <label>More about it, in Markdown <textarea name="about" rows="8" maxlength="8000">{given.text("about")}</textarea></label>
+        </>}
+        <fieldset class="checks">
+            <legend>It runs on</legend>
+            {for s in ["m", "w", "l", "a", "i"] { <label><input type="checkbox" name={"on-$s"} checked={given.has("on-$s")} /> {web.system_name(s)}</label> }}
+        </fieldset>
+        <button>{if kind == "app" { "Add app" } else { "Add template" }}</button>
+        <p class="hint">Someone looks at it before it shows.</p>
+    </form>
+}

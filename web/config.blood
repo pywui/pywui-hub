@@ -1,0 +1,11 @@
+namespace config
+
+pub fn headers() -> Vec<vein.Header> {
+    [
+        vein.Header { path: "/*all", name: "X-Content-Type-Options", value: "nosniff" }
+        vein.Header { path: "/*all", name: "Referrer-Policy", value: "strict-origin-when-cross-origin" }
+    ]
+}
+
+/// Only this site's scripts run. Pictures come from the READMEs of plugins, so from anywhere.
+pub fn security() -> vein.Security { vein.Security { images: ["https:"] } }

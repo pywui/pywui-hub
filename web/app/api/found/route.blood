@@ -1,0 +1,22 @@
+/// `.github/workflows/discover.yml` reads PyPI's list of all packages once a day, which is 48 MB and
+/// too much for this server, and sends the names that may be plugins.
+namespace app.api.found
+
+@derive(std.Json)
+struct Report { added: Vec<str>, later: Vec<str> }
+
+pub fn post(req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Env, vein.Outbound } fails { sql.Error } {
+    let secret = std.sys.Env.var("CRON_SECRET") ?? ""
+    let sent = req.header("Authorization") ?? ""
+    if secret.is_empty() || !std.crypto.ct_eq(std.bytes.of_str(sent), std.bytes.of_str("Bearer $secret")) { return http.Response.status(401) }
+    let names = std.json.decode_bytes<Vec<str>>(req.body_bytes()) ?? return http.Response.status(400)
+    let out = Report { added: [], later: [] }
+    for typed in names {
+        let name = web.package_name(typed) ?? continue
+        if web.knows(name)? { continue }
+        // Each one is a request to PyPI, while nobody else is served. The rest comes tomorrow.
+        if out.added.len() + out.later.len() >= 10 { out.later.push(name); continue }
+        match web.read_package(name)? { .Added(n) => out.added.push(n), .Later => out.later.push(name), _ => {} }
+    }
+    http.Response.json(200, out)
+}

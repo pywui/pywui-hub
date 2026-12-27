@@ -1,0 +1,49 @@
+/// Pieces that pages and client components share.
+namespace ui
+
+/// The five systems, as devices: solid where it works. Without an answer, the row says so.
+pub fn systems(on: str) -> html.Html {
+    if on.is_empty() { return <span class="unsaid">Systems not stated</span> }
+    let names: Vec<str> = []
+    for letter in ["m", "w", "l", "a", "i"] { if on.contains(letter) { names.push(web.system_name(letter)) } }
+    <span class="systems" role="img" aria-label={"Works on ${std.text.join(names, ", ")}"} title={std.text.join(names, ", ")}>
+        {for letter in ["m", "w", "l", "a", "i"] { <ui.Device letter={letter} on={on.contains(letter)} /> }}
+    </span>
+}
+
+/// A laptop, a window, a terminal and two phones.
+pub fn device(letter: str, on: bool) -> html.Html {
+    let shape = match letter {
+        "m" => "M5 5h14v10H5zM2 18h20"
+        "w" => "M4 5l7-1v7.5H4zM13 3.7L20 3v8.500h-7zM4 13.500h7V20l-7-1zM13 13.500h7V21l-7-.8z"
+        "l" => "M3 5h18v14H3zM7 10l3 2.500L7 15M12.500 15H17"
+        "a" => "M7 7.500h10V21H7zM8.500 3.500l1.700 4M15.500 3.500l-1.700 4M10.500 18h3"
+        _ => "M7 3h10v18H7zM10.500 6h3"
+    }
+    <svg class={if on { "device on" } else { "device" }} viewBox="0 0 24 24" aria-hidden="true"><path d={shape} /></svg>
+}
+
+/// `1 734` as `1,734`.
+pub fn count(n: i64) -> str {
+    let digits = "$n"
+    let out = ""
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
+        out.push(digits[i..i + 1])
+    }
+    out
+}
+
+/// `2026-12-27` from seconds since 1970.
+pub fn day(at: i64) -> str {
+    let z = at / 86_400 + 719_468
+    let era = z / 146_097
+    let doe = z - era * 146_097
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    let y = yoe + era * 400 + (if m <= 2 { 1 } else { 0 })
+    "$y-${if m < 10 { "0" } else { "" }}$m-${if d < 10 { "0" } else { "" }}$d"
+}

@@ -1,0 +1,19 @@
+/// Every plugin, as JSON: for `pywui` itself, editors and other sites.
+namespace app.api.plugins
+
+@derive(std.Json)
+struct Row { name: str, package: Option<str>, summary: str, version: Option<str>, systems: Vec<str>, page: str }
+
+pub fn get() -> http.Response needs { sql.Db, std.sys.Env } fails { sql.Error } {
+    let site = std.sys.Env.var("SITE_URL") ?? "http://localhost:3000"
+    let out: Vec<Row> = []
+    for o in web.officials() { out.push(Row { name: o.name.clone(), package: .None, summary: o.what.clone(), version: .None, systems: names(o.systems), page: "$site${to.plugins.name(o.name)}" }) }
+    for p in web.plugins()? { out.push(Row { name: p.short(), package: .Some(p.name.clone()), summary: p.line.clone(), version: .Some(p.version.clone()), systems: names(p.systems), page: "$site${to.plugins.name(p.name)}" }) }
+    vein.at_edge(http.Response.json(200, out).with_header("Access-Control-Allow-Origin", "*"), 300)
+}
+
+fn names(systems: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for (letter, name) in [("m", "macos"), ("w", "windows"), ("l", "linux"), ("a", "android"), ("i", "ios")] { if systems.contains(letter) { out.push(name.clone()) } }
+    out
+}

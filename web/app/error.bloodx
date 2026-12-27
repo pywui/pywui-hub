@@ -1,0 +1,3 @@
+namespace app
+
+pub fn error() -> html.Html { <div class="wide narrow"><h1>That didn't work</h1><p>The site couldn't make this page. <vein.Retry>Try again</vein.Retry></p></div> }

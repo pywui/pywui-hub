@@ -1,0 +1,27 @@
+namespace app.apps
+
+pub const REVALIDATE: u64 = 300
+pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Apps made with pywui", description: "What people build with pywui, with their source code" } }
+
+pub fn page() -> html.Html needs { sql.Db } fails { sql.Error } {
+    let theirs = web.entries("app")?
+    <div class="wide">
+        <h1>Made with pywui</h1>
+        <p class="lead">Read how others did it, or show what you made.</p>
+        {!theirs.is_empty() && <ul class="apps">{for e in theirs { <Card e={e} href={to.apps.slug(e.slug)} /> }}</ul>}
+        <h2>Examples from pywui</h2>
+        <ul class="apps">{for e in web.examples() { <Card e={e} href={to.apps.slug(e.slug)} /> }}</ul>
+        <p><vein.Link href={"/add?kind=app"} class="button">Add your app</vein.Link></p>
+    </div>
+}
+
+fn card(e: web.Entry, href: str) -> html.Html {
+    <li>
+        <vein.Link href={href}>
+            {!e.picture.is_empty() && <img src={e.picture} alt="" loading="lazy" />}
+            <strong>{e.name}</strong>
+            <span class="what">{e.line}</span>
+        </vein.Link>
+        <ui.Systems on={e.systems} />
+    </li>
+}

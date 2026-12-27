@@ -1,0 +1,20 @@
+# Finds new plugins on PyPI, and has the site look for new versions of those it knows.
+name: Discover
+on:
+  schedule: [{ cron: "23 5 * * *" }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SITE: ${{ vars.SITE_URL }}
+      SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - run: |
+          curl -fsSL --compressed --retry 3 -H 'Accept: application/vnd.pypi.simple.v1+json' https://pypi.org/simple/ -o index.json
+          jq -c '[.projects[].name | select(test("^pywui[-_.]"; "i")) | select(test("^pywui[-_.](cli|core)$"; "i") | not)]' index.json > names.json
+          cat names.json
+          curl -fsS -X POST -H "Authorization: Bearer $SECRET" -H 'Content-Type: application/json' --data @names.json "$SITE/api/found"
+          curl -fsS -H "Authorization: Bearer $SECRET" "$SITE/_vein/jobs/refresh"

@@ -1,0 +1,14 @@
+namespace app
+
+pub const REVALIDATE: u64 = 300
+
+pub fn page() -> html.Html needs { sql.Db } fails { sql.Error } {
+    let items: Vec<app.finder.Item> = []
+    for p in web.plugins()? {
+        items.push(app.finder.Item { name: p.short(), what: p.line.clone(), systems: p.systems.clone(), href: to.plugins.name(p.name), version: p.version.clone(), downloads: ui.count(p.downloads), by: if p.author.is_empty() { "its author" } else { p.author.clone() } })
+    }
+    for o in web.officials() {
+        items.push(app.finder.Item { name: o.name.clone(), what: o.what.clone(), systems: o.systems.clone(), href: to.plugins.name(o.name), version: "", downloads: "", by: "pywui" })
+    }
+    <app.finder.Finder items={items} />
+}

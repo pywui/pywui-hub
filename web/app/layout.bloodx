@@ -1,0 +1,35 @@
+namespace app
+
+pub fn layout_metadata() -> vein.Metadata {
+    vein.Metadata {
+        title: "Pywui Hub", description: "Plugins, apps and templates for pywui: native apps in Python with a web page"
+        theme: "#ffd43b", theme_dark: "#ffd43b"
+        extra: <><vein.GoogleFont family="Geist" /><link rel="stylesheet" href="/fonts/geist-mono.css" /><link rel="stylesheet" href="/style.css" /></>
+    }
+}
+
+/// The same for everyone, so pages can wait close to visitors. Who is signed in shows on /account.
+pub fn layout(move children: html.Html) -> html.Html {
+    <html lang="en">
+        <body>
+            <a class="skip" href="#content">Skip to content</a>
+            <header class="top">
+                <div class="wide">
+                    <vein.Link href={to.home()} class="brand"><img src="/icon.svg" alt="" width="28" height="28" /> Pywui Hub</vein.Link>
+                    <nav aria-label="Site">
+                        <vein.Link href={to.home()}>Plugins</vein.Link>
+                        <vein.Link href={to.apps()}>Apps</vein.Link>
+                        <vein.Link href={to.templates()}>Templates</vein.Link>
+                        <vein.Link href={to.add()} class="add">Add yours</vein.Link>
+                        <vein.Link href={to.account()}>Account</vein.Link>
+                    </nav>
+                </div>
+            </header>
+            <main id="content">{children}</main>
+            <footer><div class="wide">
+                <p>Packages live on <a href="https://pypi.org">PyPI</a>. This site finds them and shows them.</p>
+                <p><a href="https://pywui.vercel.app">pywui documentation</a> <a href="https://github.com/pywui/pywui">Source</a> <a href="/api/plugins">API</a></p>
+            </div></footer>
+        </body>
+    </html>
+}

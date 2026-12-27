@@ -1,0 +1,60 @@
+"use client"
+/// The list of plugins. It is all here, so it follows each key without asking the server.
+namespace app.finder
+
+@derive(std.Json)
+pub struct Item {
+    pub name: str
+    pub what: str
+    pub systems: str
+    pub href: str
+    /// "" for the plugins that pywui brings.
+    pub version: str
+    pub downloads: str
+    pub by: str
+}
+
+pub fn finder(items: Vec<Item>) -> html.Html {
+    let (typed, set_typed) = use_state("")
+    let (wanted, set_wanted) = use_state("")
+    let words = std.text.lower(typed.trim()).split(" ")
+    let found = items.filter({ x =>
+        let text = std.text.lower("${x.name} ${x.what} ${x.by}")
+        words.all({ w => text.contains(w) }) && ["m", "w", "l", "a", "i"].to_vec().all({ s => !wanted.contains(s) || x.systems.contains(s) })
+    })
+    <>
+        <div class="band">
+            <div class="wide">
+                <h1>Give your Python app something new to do</h1>
+                <label class="search">
+                    <span class="hidden">Search plugins</span>
+                    <input type="search" value={typed} onInput={e => set_typed(e.value)} placeholder="Camera, database, shortcuts" autocomplete="off" spellcheck="false" />
+                </label>
+                <fieldset class="targets">
+                    <legend>My app runs on</legend>
+                    {for s in ["m", "w", "l", "a", "i"] {
+                        <button type="button" key={s} aria-pressed={if wanted.contains(s) { "true" } else { "false" }} onClick={() => set_wanted(if wanted.contains(s) { wanted.replace(s, "") } else { "$wanted$s" })}>
+                            <ui.Device letter={s} on={wanted.contains(s)} />{web.system_name(s)}
+                        </button>
+                    }}
+                </fieldset>
+            </div>
+        </div>
+        <section class="wide" aria-label="Plugins">
+            <p class="tally" role="status">{if found.len() == items.len() { "${items.len()} plugins" } else { "${found.len()} of ${items.len()} plugins" }}</p>
+            <ul class="rows">{for x in found { <Row key={x.name} x={x} /> }}</ul>
+            {found.is_empty() && <p class="nothing">No plugin does that yet on all the systems you picked. <a href="https://pywui.vercel.app/guide/write-a-plugin">Write the first one</a>: a plugin is a Python class with a few commands.</p>}
+        </section>
+    </>
+}
+
+fn row(x: Item) -> html.Html {
+    <li>
+        <a href={x.href} data-vein-link="">
+            <strong>{x.name}</strong>
+            <span class="what">{x.what}</span>
+            <span class="from">{if x.version.is_empty() { "Comes with pywui" } else { "${x.version} by ${x.by}" }}</span>
+            <ui.Systems on={x.systems} />
+        </a>
+    </li>
+}
