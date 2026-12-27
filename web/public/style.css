@@ -113,3 +113,5 @@ code i { font-style: normal; } .k { color: var(--k); } .s { color: var(--s); } .
 .prose pre { line-height: 21px; } .prose pre code { font-size: inherit; }
 .prose blockquote { margin: 16px 0; padding: 2px 16px; border-left: 3px solid var(--blue); background: var(--wash); border-radius: 0 6px 6px 0; }
 .command > div { display: flex; }
+.bare { margin-top: 0; padding-top: 0; border: 0; } .scroll { overflow-x: auto; }
+.files { border-collapse: collapse; width: 100%; max-width: 760px; } .files :is(th, td) { text-align: left; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); font-weight: 400; white-space: nowrap; } .files thead th { font-size: 13px; color: var(--soft); } .files td a { margin-right: 12px; }

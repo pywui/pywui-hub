@@ -98,3 +98,28 @@ test "READMEs are tamed" {
 test "each official plugin has its page" {
     provide { std.sys.Host } { for o in officials() { assert official_readme(o.name).len() > 200 } }
 }
+
+priv fn asset(name: str, sum: str) -> str { "{\"name\":\"$name\",\"size\":2048,\"digest\":\"sha256:$sum\",\"state\":\"uploaded\",\"more\":1}" }
+
+test "the index lists only wheels for phones, with their fingerprints" {
+    let sum = "3d11f3cb166e03345e8343058c2af7e7f59a6c5e6501f309f384c3dab1583e82"
+    let names = ["pydantic_core-2.50.4-1-cp314-cp314-android_24_arm64_v8a.whl", "zxing_cpp-3.2.2-cp314-cp314-ios_13_0_arm64_iphoneos.whl", "index.html", "x-1-cp314-cp314-manylinux_2_28_x86_64.whl", "a b-1-cp314-cp314-android_24_x86_64.whl", "evil.whl"]
+    let json = "{\"assets\":[${std.text.join([asset(n, sum) for n in names], ",")},{\"name\":\"y-1-cp314-cp314-android_24_x86_64.whl\",\"size\":1,\"digest\":null,\"state\":\"uploaded\"}]}"
+    let all = wheels_in(json)
+    assert packages(all) == ["pydantic-core", "zxing-cpp"]
+    assert all[0].version == "2.50.4" && all[0].python == "3.14" && all[0].system == "Android" && all[1].system == "iPhone" && all[0].sha256 == sum
+    assert wheels_in("").is_empty() && wheels_in("{}").is_empty()
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let _ = sql.migrate(migrations())?
+        let at = std.sys.Clock.wall().ns / 1_000_000_000
+        let _ = sql"INSERT INTO kept(name, text, at) VALUES('wheels', $json, $at)".exec()?
+        provide { gen.App, vein.Runtime } {
+            for name in ["pydantic-core", "Pydantic_Core"] {
+                let res = http.call_exchange(http.TestReq.get("/simple/$name/"))
+                assert res.status == 200 && res.body_text()?.contains("arm64_v8a.whl#sha256=$sum\">pydantic_core-2.50.4-1-")
+            }
+            assert http.call_exchange(http.TestReq.get("/simple/requests/")).status == 404
+            assert http.call_exchange(http.TestReq.get("/simple/")).body_text()?.contains("/simple/zxing-cpp/")
+        }
+    }
+}

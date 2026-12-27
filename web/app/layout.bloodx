@@ -18,6 +18,7 @@ pub fn layout(move children: html.Html) -> html.Html {
                     <vein.Link href={to.home()} class="brand"><img src="/icon.svg" alt="" width="24" height="24" /> Pywui Hub</vein.Link>
                     <nav aria-label="Site">
                         <vein.Link href={to.home()}>Plugins</vein.Link>
+                        <vein.Link href={to.wheels()}>For phones</vein.Link>
                         <vein.Link href={to.apps()}>Apps</vein.Link>
                         <vein.Link href={to.templates()}>Templates</vein.Link>
                         <vein.Link href={to.add()} class="add">Add yours</vein.Link>

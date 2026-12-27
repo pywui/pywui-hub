@@ -9,3 +9,8 @@ pub fn headers() -> Vec<vein.Header> {
 
 /// Only this site's scripts run. Pictures come from the READMEs of plugins, so from anywhere.
 pub fn security() -> vein.Security { vein.Security { images: ["https:"] } }
+
+/// Installers end the addresses of an index with a slash.
+pub fn rewrites() -> Vec<vein.Rewrite> {
+    [vein.Rewrite { from: "/simple/", to: "/simple" }, vein.Rewrite { from: "/simple/{package}/", to: "/simple/{package}" }]
+}

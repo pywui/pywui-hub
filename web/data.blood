@@ -10,6 +10,8 @@ pub fn migrations() -> Vec<sql.Migration> needs { sql.Db } {
         sql.Migration { version: 3, name: "plugins", up: "CREATE TABLE plugins (name TEXT PRIMARY KEY, line TEXT NOT NULL, version TEXT NOT NULL, readme TEXT NOT NULL, author TEXT NOT NULL, license TEXT NOT NULL, python TEXT NOT NULL, home TEXT NOT NULL, repo TEXT NOT NULL, systems TEXT NOT NULL, downloads BIGINT NOT NULL, released BIGINT NOT NULL, checked BIGINT NOT NULL, hidden BIGINT NOT NULL)" }
         sql.Migration { version: 4, name: "releases", up: "CREATE TABLE releases (plugin TEXT NOT NULL REFERENCES plugins(name) ON DELETE CASCADE, version TEXT NOT NULL, at BIGINT NOT NULL, yanked BIGINT NOT NULL, PRIMARY KEY (plugin, version))" }
         sql.Migration { version: 5, name: "entries", up: "CREATE TABLE entries (id $id, kind TEXT NOT NULL, slug TEXT NOT NULL, name TEXT NOT NULL, line TEXT NOT NULL, about TEXT NOT NULL, url TEXT NOT NULL, repo TEXT NOT NULL, picture TEXT NOT NULL, systems TEXT NOT NULL, status TEXT NOT NULL, at BIGINT NOT NULL, user_id BIGINT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE, UNIQUE (kind, slug))" }
+        // The last good answers of other sites.
+        sql.Migration { version: 6, name: "kept", up: "CREATE TABLE kept (name TEXT PRIMARY KEY, text TEXT NOT NULL, at BIGINT NOT NULL)" }
     ]
 }
 

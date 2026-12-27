@@ -1,0 +1,11 @@
+namespace app.simple.package
+
+pub fn get(params: vein.Params) -> http.Response needs { sql.Db, std.sys.Clock, vein.Outbound } fails { sql.Error } {
+    let name = web.package_name(params.get("package")) ?? return http.Response.status(404)
+    let all = web.wheels()?
+    // Not the same as a package that isn't here: installers go on to the next index after a 404.
+    if all.is_empty() { return http.Response.status(503) }
+    let mine = all.filter({ w => w.package == name })
+    if mine.is_empty() { return http.Response.status(404) }
+    vein.at_edge(web.index_page(name, [("${w.url}#sha256=${w.sha256}", w.file.clone()) for w in mine]), 300)
+}

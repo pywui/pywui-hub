@@ -1,0 +1,87 @@
+/// Packages with compiled parts, made for Android and iPhones, which PyPI doesn't have yet. The files
+/// are in a release of pywui's repository; this site is the index that `uv` and `pip` read.
+///
+/// To publish one: `gh release upload wheels some_package-1.0-cp314-cp314-android_24_arm64_v8a.whl -R pywui/pywui`
+namespace web
+
+const RELEASE: str = "https://api.github.com/repos/pywui/pywui/releases/tags/wheels"
+const FILES: str = "https://github.com/pywui/pywui/releases/download/wheels/"
+
+@derive(std.Json)
+struct Asset { name: str, size: u64, digest: Option<str>, state: str }
+@derive(std.Json)
+struct Listing { assets: Vec<Asset> }
+
+pub struct Wheel {
+    /// As in an address: `pydantic-core`.
+    pub package: str
+    pub version: str
+    /// `3.14`.
+    pub python: str
+    /// `Android`, `iPhone` or `iPhone simulator`, and the processor.
+    pub system: str
+    pub chip: str
+    pub file: str
+    pub url: str
+    pub size: u64
+    pub sha256: str
+}
+
+/// `pydantic_core-2.50.4-1-cp314-cp314-android_24_arm64_v8a.whl`; `None` for a file of another kind.
+fn wheel_of(a: Asset) -> Option<Wheel> {
+    if a.state != "uploaded" || !a.name.ends_with(".whl") || !plain_name(a.name) { return .None }
+    let digest = a.digest.clone() ?? return .None
+    if !digest.starts_with("sha256:") || digest.len() != 71 || !plain_name(digest[7..71].clone()) { return .None }
+    let parts = a.name[0..a.name.len() - 4].clone().split("-")
+    // A build number may stand after the version.
+    if parts.len() != 5 && parts.len() != 6 { return .None }
+    let platform = parts[parts.len() - 1].clone()
+    let system = if platform.starts_with("android_") { "Android" } else if platform.ends_with("_iphonesimulator") { "iPhone simulator" } else if platform.ends_with("_iphoneos") { "iPhone" } else { return .None }
+    let python = parts[parts.len() - 3].clone()
+    .Some(Wheel {
+        package: package_name(parts[0]) ?? return .None, version: parts[1].clone()
+        python: if python.starts_with("cp3") && python.len() > 3 { "3.${python[3..python.len()]}" } else { python }
+        system, chip: if platform.contains("x86_64") { "x86_64" } else if platform.contains("armeabi") { "arm32" } else { "arm64" }
+        file: a.name.clone(), url: "$FILES${a.name}", size: a.size, sha256: digest[7..71].clone()
+    })
+}
+
+/// What GitHub answered, as wheels; the newest last, as it lists them.
+pub fn wheels_in(json: str) -> Vec<Wheel> {
+    let list = std.json.decode<Listing>(json) ?? return []
+    let out: Vec<Wheel> = []
+    for a in list.assets { if wheel_of(a) is .Some(w) { out.push(w) } }
+    out
+}
+
+/// Every wheel. GitHub is asked at most every ten minutes, and when it doesn't answer the last list
+/// stays. Empty only before the first answer.
+pub fn wheels() -> Vec<Wheel> needs { sql.Db, std.sys.Clock, vein.Outbound } fails { sql.Error } {
+    let kept = sql"SELECT text, at FROM kept WHERE name = 'wheels'".query_as<Kept>()?
+    let text = if kept.is_empty() { "" } else { kept[0].text.clone() }
+    if kept.is_empty() || now() - kept[0].at > 600 {
+        let (status, body) = ask(RELEASE, "application/vnd.github+json", 5_000_000, 5_000)
+        let fresh = if status == 200 { std.text.from_utf8_slice(body) ?? "" } else { "" }
+        if !wheels_in(fresh).is_empty() { text = fresh }
+        let at = now()
+        if !text.is_empty() { let _ = sql"INSERT INTO kept(name, text, at) VALUES('wheels', $text, $at) ON CONFLICT (name) DO UPDATE SET text = excluded.text, at = excluded.at".exec()? }
+    }
+    wheels_in(text)
+}
+
+@derive(sql.Row)
+struct Kept { pub text: str, pub at: i64 }
+
+/// A page of the index, in the format that PyPI has too: https://peps.python.org/pep-0503/
+pub fn index_page(title: str, links: Vec<(str, str)>) -> http.Response {
+    let out = "<!DOCTYPE html>\n<html><head><meta name=\"pypi:repository-version\" content=\"1.0\"><title>${html.escape_text(title)}</title></head><body>\n"
+    for (href, name) in links { out.push("<a href=\"${html.escape_text(href)}\">${html.escape_text(name)}</a><br>\n") }
+    http.Response.text(200, "$out</body></html>\n").with_content_type("application/vnd.pypi.simple.v1+html")
+}
+
+pub fn packages(all: Vec<Wheel>) -> Vec<str> {
+    let out: Vec<str> = []
+    for w in all { if !out.contains(w.package) { out.push(w.package.clone()) } }
+    out.sort()
+    out
+}

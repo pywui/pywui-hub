@@ -1,0 +1,42 @@
+namespace app.wheels
+
+pub const REVALIDATE: u64 = 300
+pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Python packages for phones", description: "Compiled packages such as pydantic-core, for Android and iPhones" } }
+
+pub fn page() -> html.Html needs { sql.Db, std.sys.Clock, vein.Outbound } fails { sql.Error } {
+    let all = web.wheels()?
+    <div class="wide">
+        <h1>Python packages for phones</h1>
+        <p class="lead">Some packages have compiled parts, and PyPI has no version of them for Android or iPhones yet. Here they are.</p>
+        <h2>Use them in your app</h2>
+        <p>pywui looks here when you add the address to <code>pyproject.toml</code>. Then <code>uv add pydantic</code> as usual.</p>
+        <div class="prose bare">{web.readme_html("```toml\n[tool.pywui.android]\nindex-urls = [\"https://pywui-hub.vercel.app/simple\"]\n\n[tool.pywui.ios]\nindex-urls = [\"https://pywui-hub.vercel.app/simple\"]\n```", web.Place {})}</div>
+        {all.is_empty() && <p role="alert">The list isn't here right now. It comes from GitHub: try again in a few minutes.</p>}
+        {for p in web.packages(all) { <Package name={p} files={all.filter({ w => w.package == p })} /> }}
+        <p>The files are in <a href="https://github.com/pywui/pywui/releases/tag/wheels">a release of pywui</a>, with where each comes from and its license. The index gives installers the fingerprint of each file, so a changed one is refused.</p>
+    </div>
+}
+
+fn package(name: str, files: Vec<web.Wheel>) -> html.Html {
+    let versions: Vec<str> = []
+    // GitHub lists the oldest first.
+    for i in 0..files.len() { let v = files[files.len() - 1 - i].version.clone(); if !versions.contains(v) { versions.push(v) } }
+    <section>
+        <h2>{name}</h2>
+        <p><a href={"https://pypi.org/project/$name/"}>What it is, on PyPI</a></p>
+        <div class="scroll"><table class="files">
+            <thead><tr><th>Version</th><th>Python</th><th>Android</th><th>iPhone</th><th>Simulator</th></tr></thead>
+            <tbody>{for v in versions { <Version name={v} files={files.filter({ w => w.version == v })} /> }}</tbody>
+        </table></div>
+    </section>
+}
+
+fn version(name: str, files: Vec<web.Wheel>) -> html.Html {
+    <tr>
+        <th scope="row">{name}</th>
+        <td>{files[0].python}</td>
+        {for system in ["Android", "iPhone", "iPhone simulator"] {
+            <td>{for w in files { if w.system == system { <a href={w.url} title={"${w.file}, ${w.size / 1024} kB"}>{w.chip}</a> } }}</td>
+        }}
+    </tr>
+}

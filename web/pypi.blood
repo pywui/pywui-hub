@@ -101,7 +101,8 @@ pub fn refresh(count: i64) needs { sql.Db, std.sys.Clock, vein.Outbound } fails 
 
 fn ask(url: str, accept: str, most: u64, wait_ms: u64 = 20_000) -> (u16, Vec<u8>) needs { vein.Outbound } {
     let plain = http.ClientRequest.get(url).with_timeout(http.ClientTimeout { total_ms: wait_ms }).with_max_response_bytes(most)
-    let ready = (try plain.with_header("Accept", accept)).ok() ?? return (0, [])
+    let named = (try plain.with_header("User-Agent", "pywui-hub")).ok() ?? return (0, [])
+    let ready = (try named.with_header("Accept", accept)).ok() ?? return (0, [])
     let res = provide { http.DnsLookup, http.ClientFetch(http.ClientFetchConfig.default()) } {
         (try http.Client.execute(ready)).ok() ?? return (0, [])
     }

@@ -1,0 +1,8 @@
+/// The index of packages for phones: `index-urls = ["https://pywui-hub.vercel.app/simple"]`.
+namespace app.simple
+
+pub fn get() -> http.Response needs { sql.Db, std.sys.Clock, vein.Outbound } fails { sql.Error } {
+    let all = web.wheels()?
+    if all.is_empty() { return http.Response.status(503) }
+    vein.at_edge(web.index_page("Packages for phones", [("/simple/$p/", p.clone()) for p in web.packages(all)]), 300)
+}
