@@ -4,8 +4,8 @@ Package {
     // Lets client components export their entry point.
     ffi: Ffi { symbols: ["vein_client"] }
     deps: [
-        Dep { name: "vein", source: .Git { url: "https://github.com/tsiresymila1/vein.git", tag: "v0.12.2", path: "vein" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
-        Dep { name: "auth", source: .Git { url: "https://github.com/tsiresymila1/vein.git", tag: "v0.12.2", path: "auth" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
+        Dep { name: "vein", source: .Git { url: "https://github.com/tsiresymila1/vein.git", tag: "v0.12.3", path: "vein" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
+        Dep { name: "auth", source: .Git { url: "https://github.com/tsiresymila1/vein.git", tag: "v0.12.3", path: "auth" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
         Dep { name: "html", source: .Blood }
         Dep { name: "md", source: .Blood }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
