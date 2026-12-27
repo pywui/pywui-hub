@@ -25,7 +25,8 @@ pub fn finder(items: Vec<Item>) -> html.Html {
     <>
         <div class="band">
             <div class="wide">
-                <h1>Give your Python app something new to do</h1>
+                <h1>Plugins for pywui</h1>
+                <p>Add a camera, a database or shortcuts to your Python app, with one command.</p>
                 <label class="search">
                     <span class="hidden">Search plugins</span>
                     <input type="search" value={typed} onInput={e => set_typed(e.value)} placeholder="Camera, database, shortcuts" autocomplete="off" spellcheck="false" />
