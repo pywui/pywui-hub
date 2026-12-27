@@ -2,13 +2,13 @@ namespace app.account
 
 pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Account", robots: "noindex" } }
 
-pub fn page(ctx: vein.Ctx) -> html.Html needs { sql.Db, std.sys.Clock, std.sys.Env } fails { sql.Error, vein.Halt } {
+pub fn page(ctx: vein.Ctx) -> html.Html needs { sql.Db, std.sys.Clock } fails { sql.Error, vein.Halt } {
     let who = auth.require(ctx)?
     let mine = web.entries_of(who.id)?
     <div class="wide narrow">
         <h1>{who.name}</h1>
-        <p>{who.email}{if !auth.is_verified(who)? { " (open the link we sent to confirm it)" } else { "" }}</p>
-        {web.is_reviewer(who)? && <p><vein.Link href={to.review()} class="button">Review what is waiting</vein.Link></p>}
+        <p>{who.email}</p>
+        {web.is_reviewer(who) && <p><vein.Link href={to.review()} class="button">Review what is waiting</vein.Link></p>}
         <h2>What you added</h2>
         {if mine.is_empty() { <p>Nothing yet. <vein.Link href={to.add()}>Add an app or a template</vein.Link>.</p> } else {
             <ul class="mine">{for e in mine {

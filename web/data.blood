@@ -111,22 +111,32 @@ pub fn waiting() -> Vec<Entry> needs { sql.Db } fails { sql.Error } {
     sql"SELECT e.id, e.kind, e.slug, e.name, e.line, e.about, e.url, e.repo, e.picture, e.systems, e.status, e.at, u.name AS by FROM entries e JOIN auth_users u ON u.id = e.user_id WHERE e.status = 'waiting' ORDER BY e.at LIMIT 200".query_as<Entry>()?
 }
 
-/// False when the name is taken.
-pub fn add_entry(user: i64, e: Entry) -> bool needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+/// `status` is `waiting` or `shown`. False when the name is taken.
+pub fn add_entry(user: i64, e: Entry, status: str) -> bool needs { sql.Db, std.sys.Clock } fails { sql.Error } {
     let at = now()
     let same = sql"SELECT slug AS name FROM entries WHERE kind = ${e.kind} AND slug = ${e.slug}".query_as<Name>()?
     if !same.is_empty() || (e.kind == "app" && examples().any({ x => x.slug == e.slug })) { return false }
-    let _ = sql"INSERT INTO entries(kind, slug, name, line, about, url, repo, picture, systems, status, at, user_id) VALUES(${e.kind}, ${e.slug}, ${e.name}, ${e.line}, ${e.about}, ${e.url}, ${e.repo}, ${e.picture}, ${e.systems}, 'waiting', $at, $user)".exec()?
+    let _ = sql"INSERT INTO entries(kind, slug, name, line, about, url, repo, picture, systems, status, at, user_id) VALUES(${e.kind}, ${e.slug}, ${e.name}, ${e.line}, ${e.about}, ${e.url}, ${e.repo}, ${e.picture}, ${e.systems}, $status, $at, $user)".exec()?
     true
 }
 
 pub fn decide(id: i64, status: str) needs { sql.Db } fails { sql.Error } { let _ = sql"UPDATE entries SET status = $status WHERE id = $id".exec()? }
 pub fn remove_entry(id: i64, user: i64) needs { sql.Db } fails { sql.Error } { let _ = sql"DELETE FROM entries WHERE id = $id AND user_id = $user".exec()? }
 
-/// The person whose address is ADMIN_EMAIL, once they confirmed it.
-pub fn is_reviewer(who: auth.User) -> bool needs { sql.Db, std.sys.Env } fails { sql.Error } {
-    let wanted = std.sys.Env.var("ADMIN_EMAIL") ?? ""
-    !wanted.is_empty() && std.text.lower(who.email) == std.text.lower(wanted) && auth.is_verified(who)?
+/// Reviewers publish at once, and decide about what others add.
+pub fn is_reviewer(who: auth.User) -> bool { who.role == "admin" }
+
+/// Creates the first reviewer, from ADMIN_EMAIL and ADMIN_PASSWORD, before anyone can visit. Someone
+/// who already has that address isn't made a reviewer: it may not be theirs.
+pub fn first_reviewer() needs { auth.Services } fails { sql.Error, std.os.Errno } {
+    let email = std.sys.Env.var("ADMIN_EMAIL") ?? return
+    let password = std.sys.Env.var("ADMIN_PASSWORD") ?? return
+    if email.is_empty() || password.is_empty() { return }
+    let cookies = vein.Cookies.new()
+    match auth.sign_up(email, std.sys.Env.var("ADMIN_NAME") ?? "Pywui", password, mut cookies)? {
+        .Ok(who) => auth.set_role(who.id, "admin")?
+        .Err(_) => {}
+    }
 }
 
 fn now() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1_000_000_000 }

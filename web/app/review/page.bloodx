@@ -2,9 +2,9 @@ namespace app.review
 
 pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Waiting for a look", robots: "noindex" } }
 
-pub fn page(ctx: vein.Ctx) -> html.Html needs { sql.Db, std.sys.Clock, std.sys.Env } fails { sql.Error, vein.Halt } {
+pub fn page(ctx: vein.Ctx) -> html.Html needs { sql.Db, std.sys.Clock } fails { sql.Error, vein.Halt } {
     let who = auth.require(ctx)?
-    if !web.is_reviewer(who)? { fail vein.Halt.NotFound }
+    if !web.is_reviewer(who) { fail vein.Halt.NotFound }
     let all = web.waiting()?
     <div class="wide narrow">
         <h1>Waiting for a look</h1>

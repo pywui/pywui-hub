@@ -14,8 +14,8 @@ cp .env.example .env
 vein dev
 ```
 
-`vein test` runs the tests. The person whose address is `ADMIN_EMAIL`, once confirmed, reviews at `/review`.
+`vein test` runs the tests. `ADMIN_EMAIL` and `ADMIN_PASSWORD` make the first reviewer, whose apps show at once and who decides about others at `/review`.
 
 ## Put it online
 
-Set `DATABASE_URL` (Postgres), `SITE_URL`, `ADMIN_EMAIL`, `CRON_SECRET`, and `MAIL_KEY` with `MAIL_FROM` for e-mails. In the GitHub repository, set the variable `SITE_URL` and the secret `CRON_SECRET` for the daily search.
+Set `DATABASE_URL` (Postgres), `SITE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CRON_SECRET`, and `MAIL_KEY` with `MAIL_FROM` for e-mails. In the GitHub repository, set the variable `SITE_URL` and the secret `CRON_SECRET` for the daily search.

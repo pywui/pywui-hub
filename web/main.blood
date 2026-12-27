@@ -1,7 +1,7 @@
 /// Opens the database, brings its tables up to date and serves the app.
 namespace web
 
-pub fn main() fails { std.sys.IoError, http.RouteConflict, sql.Error } {
+pub fn main() fails { std.sys.IoError, http.RouteConflict, sql.Error, std.os.Errno } {
     provide { std.sys.Host } {
         let url = std.sys.Env.var("DATABASE_URL") ?? ""
         if url.starts_with("postgres") {
@@ -14,8 +14,9 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, sql.Error } {
     }
 }
 
-fn run() needs { std.sys.Host, sql.Db } fails { std.sys.IoError, http.RouteConflict, sql.Error } {
+fn run() needs { std.sys.Host, sql.Db } fails { std.sys.IoError, http.RouteConflict, sql.Error, std.os.Errno } {
     let _ = sql.migrate(migrations())?
+    first_reviewer()?
     provide { gen.App, vein.Runtime } { vein.serve()? }
 }
 

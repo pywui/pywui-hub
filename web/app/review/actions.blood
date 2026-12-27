@@ -1,16 +1,16 @@
 namespace app.review
 
-fn only_reviewers(ctx: vein.Ctx) needs { sql.Db, std.sys.Clock, std.sys.Env } fails { sql.Error, vein.Halt } {
-    if !web.is_reviewer(auth.require(ctx)?)? { fail vein.Halt.NotFound }
+fn only_reviewers(ctx: vein.Ctx) needs { sql.Db, std.sys.Clock } fails { sql.Error, vein.Halt } {
+    if !web.is_reviewer(auth.require(ctx)?) { fail vein.Halt.NotFound }
 }
 
-pub fn decide(ctx: vein.Ctx, form: vein.Form) needs { sql.Db, std.sys.Clock, std.sys.Env } fails { sql.Error, vein.Halt } {
+pub fn decide(ctx: vein.Ctx, form: vein.Form) needs { sql.Db, std.sys.Clock } fails { sql.Error, vein.Halt } {
     only_reviewers(ctx)?
     let status = if form.text("status") == "shown" { "shown" } else { "refused" }
     web.decide(std.num.parse_i64(form.text("id")) ?? fail vein.Halt.NotFound, status)?
 }
 
-pub fn hide(ctx: vein.Ctx, form: vein.Form) needs { sql.Db, std.sys.Clock, std.sys.Env } fails { sql.Error, vein.Halt } {
+pub fn hide(ctx: vein.Ctx, form: vein.Form) needs { sql.Db, std.sys.Clock } fails { sql.Error, vein.Halt } {
     only_reviewers(ctx)?
     web.hide_plugin(web.package_name(form.text("name")) ?? fail vein.Halt.NotFound)?
 }

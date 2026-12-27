@@ -7,7 +7,7 @@ pub fn join(ctx: vein.Ctx, form: vein.Form, mut cookies: vein.Cookies) -> html.H
     if name.is_empty() { return join_form("", form.text("email"), "Tell us your name.") }
     match auth.sign_up(form.text("email"), name, form.secret("password"), mut cookies)? {
         .Ok(who) => {
-            // An account without a confirmed address still works; the front page says what is missing.
+            // An account without a confirmed address still works.
             if auth.start_verify(who)? is .Some(token) { web.mail_verify(who, token) ?? () }
             fail vein.Halt.Redirect("/")
         }

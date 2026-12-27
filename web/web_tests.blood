@@ -34,6 +34,20 @@ test "an app shows once someone has looked at it" {
     }
 }
 
+test "the first reviewer publishes at once" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let _ = sql.migrate(migrations())?
+        provide { gen.App, vein.Runtime } {
+            let mia = joined("mia")
+            let forms = "kind=app&name=Mine&line=Works&repo=https%3A%2F%2Fgithub.com%2Fa%2Fb&on-l=on"
+            auth.set_role(1, "admin")?
+            assert http.call_exchange(send("app.add.entry", forms, mia)).body_text()?.contains("is published")
+            assert http.call_exchange(http.TestReq.get("/apps/mine")).status == 200
+            assert http.call_exchange(http.TestReq.get("/review").header("Cookie", mia)).status == 200
+        }
+    }
+}
+
 test "a plugin's README can't bring a script" {
     provide { std.sys.Host, sql.sqlite.Memory } {
         let _ = sql.migrate(migrations())?

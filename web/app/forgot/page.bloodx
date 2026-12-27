@@ -2,12 +2,16 @@ namespace app.forgot
 
 pub fn metadata() -> vein.Metadata { vein.Metadata { title: "New password" } }
 
-pub fn page() -> html.Html {
+pub fn page() -> html.Html needs { std.sys.Env } {
     <div class="wide narrow">
         <h1>New password</h1>
-        <form class="stack" action={action.forgot.send}>
-            <label>E-mail <input name="email" type="email" autocomplete="username" required /></label>
-            <button>Send me a link</button>
-        </form>
+        {if (std.sys.Env.var("MAIL_KEY") ?? "").is_empty() {
+            <p>This site can't send e-mails yet, so it can't send you a link. <a href="https://github.com/pywui/pywui-hub/issues">Ask for help on GitHub</a>, without your address or your password: anyone can read it.</p>
+        } else {
+            <form class="stack" action={action.forgot.send}>
+                <label>E-mail <input name="email" type="email" autocomplete="username" required /></label>
+                <button>Send me a link</button>
+            </form>
+        }}
     </div>
 }

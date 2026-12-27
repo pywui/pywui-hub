@@ -33,7 +33,8 @@ pub fn entry(ctx: vein.Ctx, form: vein.Form) -> html.Html needs { sql.Db, std.sy
     if systems.is_empty() { return entry_form(kind, form, "Say where it runs.") }
     if !vein.allow("entry ${who.id}", 10, 86_400) { return entry_form(kind, form, "That's a lot for one day. Try again tomorrow.") }
     let e = web.Entry { id: 0, kind: kind.clone(), slug, name: name.clone(), line, about, url: form.text("url"), repo: form.text("repo"), picture: form.text("picture"), systems, status: "", at: 0, by: "" }
-    if !web.add_entry(who.id, e)? { return entry_form(kind, form, "There already is one with that name.") }
+    if !web.add_entry(who.id, e, if web.is_reviewer(who) { "shown" } else { "waiting" })? { return entry_form(kind, form, "There already is one with that name.") }
+    if web.is_reviewer(who) { return <p role="status"><strong>{name}</strong> is published. The site shows it within five minutes.</p> }
     <p role="status"><strong>{name}</strong> is waiting for a look. <vein.Link href={to.account()}>Your account</vein.Link> says when it shows.</p>
 }
 
