@@ -57,6 +57,8 @@ test "a plugin's README can't bring a script" {
             assert page.contains("uv run pywui add x") && page.contains("1,234") && page.contains("2026-12-27")
             assert !page.contains("<script>alert") && !page.contains("href=\"javascript")
             assert http.call_exchange(http.TestReq.get("/")).body_text()?.contains("/plugins/pywui-plugin-x")
+            let agents = http.call_exchange(http.TestReq.get("/llms.txt")).body_text()?
+            assert agents.contains("uv add pywui-plugin-x") && agents.contains("/readmes/camera.md") && http.call_exchange(http.TestReq.get("/llms-full.txt")).body_text()?.contains("take_picture")
             hide_plugin("pywui-plugin-x")?
             assert plugin("pywui-plugin-x")? is .None && knows("pywui-plugin-x")?
             assert http.call_exchange(http.TestReq.post("/api/found").body_text("[]")).status == 401

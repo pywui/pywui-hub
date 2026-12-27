@@ -30,7 +30,7 @@ pub fn layout(move children: html.Html) -> html.Html {
             <main id="content">{children}</main>
             <footer><div class="wide">
                 <p>Packages live on <a href="https://pypi.org">PyPI</a>. This site finds them and shows them.</p>
-                <p><a href="https://pywui.vercel.app">pywui documentation</a> <a href="https://github.com/pywui/pywui">Source</a> <a href="/api/plugins">API</a></p>
+                <p><a href="https://pywui.vercel.app">pywui documentation</a> <a href="https://github.com/pywui/pywui">Source</a> <a href="/api/plugins">API</a> <a href="/llms.txt">For AI agents</a></p>
             </div></footer>
         </body>
     </html>
