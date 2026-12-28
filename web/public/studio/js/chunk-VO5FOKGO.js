@@ -1,0 +1,1 @@
+import{j as a}from"./chunk-5DDQZYNN.js";async function t(){return await a("plugin:autostart|is_enabled")}async function i(){await a("plugin:autostart|enable")}async function e(){await a("plugin:autostart|disable")}export{t as a,i as b,e as c};

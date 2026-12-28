@@ -1,0 +1,24 @@
+/// Python packages for the studio, for those whom jsDelivr refuses. The browser checks each file's
+/// fingerprint, which comes with Pyodide.
+namespace app.api.pyodide.version.file
+
+pub fn get(params: vein.Params) -> http.Response needs { vein.Outbound } {
+    let (version, file) = (params.get("version"), params.get("file"))
+    if !plain(version, false) || !plain(file, true) || !(file.ends_with(".whl") || file.ends_with(".zip")) { return http.Response.status(404) }
+    let (status, body) = web.ask("https://cdn.jsdelivr.net/pyodide/v$version/full/$file", "*/*", 40_000_000)
+    if status == 404 { return http.Response.status(404) }
+    if status != 200 { return http.Response.status(502) }
+    let res = http.Response.bytes(200, body).with_content_type("application/octet-stream").with_header("Cache-Control", "public, max-age=604800").with_header("Access-Control-Allow-Origin", "*")
+    vein.at_edge(res, 31_536_000)
+}
+
+/// Letters, digits and what stands in the name of a wheel: nothing that leaves the folder.
+fn plain(s: str, letters: bool) -> bool {
+    if s.is_empty() || s.len() > 200 || s.starts_with(".") { return false }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let fits = (c >= '0' && c <= '9') || c == '.' || (letters && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_'))
+        if !fits { return false }
+    }
+    true
+}

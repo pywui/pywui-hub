@@ -8,8 +8,8 @@ fn find(slug: str) -> Option<web.Entry> needs { sql.Db } fails { sql.Error } {
     web.entry("app", slug)?
 }
 
-pub fn metadata(params: vein.Params) -> vein.Metadata needs { sql.Db } fails { sql.Error } {
-    if find(params.get("slug"))? is .Some(e) { vein.Metadata { title: "${e.name}, made with pywui", description: e.line.clone(), image: e.picture.clone() } } else { vein.Metadata {} }
+pub fn metadata(params: vein.Params) -> vein.Metadata needs { sql.Db, std.sys.Env } fails { sql.Error } {
+    if find(params.get("slug"))? is .Some(e) { vein.Metadata { title: "${e.name}, made with pywui", description: e.line.clone(), image: if e.picture.starts_with("/") { "${std.sys.Env.var("SITE_URL") ?? ""}${e.picture}" } else { e.picture.clone() } } } else { vein.Metadata {} }
 }
 
 pub fn page(params: vein.Params) -> html.Html needs { sql.Db, vein.Outbound, vein.Cache, std.sys.Clock } fails { sql.Error, vein.Halt } {
@@ -20,16 +20,26 @@ pub fn page(params: vein.Params) -> html.Html needs { sql.Db, vein.Outbound, vei
             <h1>{e.name}</h1>
             <p class="lead">{e.line}</p>
             <ui.Systems on={e.systems} />
-            {!e.picture.is_empty() && <img class="shot" src={e.picture} alt={"${e.name}, a screenshot"} />}
+            <Shot e={e} />
             {!e.about.is_empty() && <div class="prose">{web.readme_html(e.about, web.Place {})}</div>}
             {!readme.trim().is_empty() && <div class="prose">{web.readme_html(readme, web.place_of(e.repo))}</div>}
         </div>
         <aside>
             <dl><dt>Made by</dt><dd>{e.by}</dd></dl>
+            {web.in_studio(e) && <p><vein.Link href={"${to.studio()}?project=${e.slug}"} class="button">Open in the studio</vein.Link></p>}
             <ul class="links">
                 {!e.url.is_empty() && <li><a href={e.url} rel="nofollow">Website</a></li>}
                 {!e.repo.is_empty() && <li><a href={e.repo} rel="nofollow">Source code</a></li>}
             </ul>
         </aside>
     </article>
+}
+
+/// The film is only fetched when someone presses play.
+fn shot(e: web.Entry) -> html.Html {
+    let alt = "${e.name}, a screenshot"
+    if web.preview(e) is .Some(file) { return <video class="shot" src={"$file.mp4"} poster={e.picture} width="960" height="600" preload="none" controls muted loop playsinline aria-label={"${e.name}, a short film without sound"}></video> }
+    if e.picture.is_empty() { return <></> }
+    if web.from_github(e.picture) { return <div class="shot"><vein.Image src={e.picture} alt={alt} width={960} height={600} /></div> }
+    <img class="shot" src={e.picture} alt={alt} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
 }

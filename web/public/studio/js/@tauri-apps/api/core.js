@@ -1,0 +1,1 @@
+import{c as o,d as r,e,f,g as m,h as p,i as t,j as x,k as a,l as b,m as c}from"../../chunk-5DDQZYNN.js";import"../../chunk-WOT6VMZA.js";export{e as Channel,f as PluginListener,b as Resource,o as SERIALIZE_TO_IPC_FN,m as addPluginListener,p as checkPermissions,a as convertFileSrc,x as invoke,c as isTauri,t as requestPermissions,r as transformCallback};

@@ -18,10 +18,18 @@ pub fn page() -> html.Html needs { sql.Db } fails { sql.Error } {
 fn card(e: web.Entry, href: str) -> html.Html {
     <li>
         <vein.Link href={href}>
-            {!e.picture.is_empty() && <img src={e.picture} alt="" loading="lazy" />}
+            <Shot e={e} />
             <strong>{e.name}</strong>
             <span class="what">{e.line}</span>
         </vein.Link>
         <ui.Systems on={e.systems} />
     </li>
+}
+
+/// 5 to 30 kB each. public/preview.js puts the film over it, when someone points at the card.
+fn shot(e: web.Entry) -> html.Html {
+    if web.preview(e) is .Some(file) { return <span class="film" data-film={"$file.mp4"}><img src={"$file-640.webp"} alt="" width="640" height="400" loading="lazy" decoding="async" /></span> }
+    if e.picture.is_empty() { return <span class="film blank"><img src="/icon.svg" alt="" width="56" height="56" /></span> }
+    if web.from_github(e.picture) { return <span class="film"><vein.Image src={e.picture} alt="" width={340} height={213} /></span> }
+    <span class="film"><img src={e.picture} alt="" width="640" height="400" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
 }

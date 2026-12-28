@@ -126,3 +126,17 @@ test "the index lists only wheels for phones, with their fingerprints" {
         }
     }
 }
+
+test "each example has its picture and its film" {
+    provide { std.sys.Host } {
+        for e in web.examples() {
+            if web.preview(e) is .Some(file) { for end in [".webp", "-640.webp", ".mp4"] { assert std.sys.Fs.stat("public$file$end")?.len > 1000 } }
+            if web.in_studio(e) { assert std.sys.Fs.stat("public/studio/projects/${e.slug}.json")?.len > 1000 }
+        }
+    }
+}
+
+test "what people run in the studio has no origin" {
+    let policies = [h.value.clone() for h in config.headers() if h.path == "/studio/run.html" && h.name == "Content-Security-Policy"]
+    assert policies.len() == 1 && policies[0].starts_with("sandbox allow-scripts") && !policies[0].contains("allow-same-origin")
+}

@@ -5,7 +5,7 @@ namespace web
 pub fn for_agents(full: bool) -> str needs { sql.Db, std.sys.Env, std.sys.Fs } fails { sql.Error } {
     let site = std.sys.Env.var("SITE_URL") ?? "http://localhost:3000"
     let out = "# Pywui Hub\n\n> Plugins, apps, templates and packages for phones, for pywui: native apps for computers and phones, in Python with a web page.\n\n"
-    out.push("- To write a pywui app, read the skill first: https://pywui.vercel.app/skills/pywui/SKILL.md\n- Every plugin's page in one file: $site/llms-full.txt\n- The list as JSON: $site/api/plugins\n\n")
+    out.push("- To write a pywui app, read the skill first: https://pywui.vercel.app/skills/pywui/SKILL.md\n- Every plugin's page in one file: $site/llms-full.txt\n- The list as JSON: $site/api/plugins\n- Write an app and run it in a browser, with real Python: $site/studio\n\n")
     out.push("Add an official plugin with `uv run pywui add NAME`; there is nothing to install. For one from PyPI, run `uv add PACKAGE` first. Its settings go in `[plugins.NAME]` of `app.toml`. On a system that isn't listed, an official plugin is left out or raises an error that you can catch.\n\n")
     out.push("Packages with compiled parts, such as pydantic, need a version for Android and iPhones. Add this index to `pyproject.toml`: `index-urls = [\"$site/simple\"]`, in `[tool.pywui.android]` and in `[tool.pywui.ios]`.\n\n## Official plugins\n\n")
     for o in officials() { out.push("- [${o.name}]($site/readmes/${o.name}.md): ${o.what}. ${system_list(o.systems)}.\n") }

@@ -4,8 +4,20 @@ pub fn headers() -> Vec<vein.Header> {
     [
         vein.Header { path: "/*all", name: "X-Content-Type-Options", value: "nosniff" }
         vein.Header { path: "/*all", name: "Referrer-Policy", value: "strict-origin-when-cross-origin" }
+        // Where the studio runs what people write: a page without an origin, whatever opens it.
+        vein.Header { path: "/studio/run.html", name: "Content-Security-Policy", value: "sandbox allow-scripts allow-forms allow-modals" }
+        // Not `frame-ancestors`: Safari would hold the page of the app, a frame in this one, to it as well.
+        vein.Header { path: "/studio/run.html", name: "X-Frame-Options", value: "SAMEORIGIN" }
+        // Films and pictures, a new name for a new one. The second line is for Vercel, close to visitors.
+        vein.Header { path: "/previews/*all", name: "Cache-Control", value: "public, max-age=604800" }
+        vein.Header { path: "/previews/*all", name: "Vercel-CDN-Cache-Control", value: "max-age=31536000" }
+        vein.Header { path: "/studio/*all", name: "Vercel-CDN-Cache-Control", value: "max-age=31536000" }
+        vein.Header { path: "/studio/*all", name: "Access-Control-Allow-Origin", value: "*" }
     ]
 }
+
+/// Pictures of apps that people keep in their repository.
+pub fn image_hosts() -> Vec<str> { ["raw.githubusercontent.com", "user-images.githubusercontent.com"] }
 
 /// Only this site's scripts run. Pictures come from the READMEs of plugins, so from anywhere.
 pub fn security() -> vein.Security { vein.Security { images: ["https:"] } }

@@ -1,0 +1,23 @@
+{
+  "name": "pywui-hub",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@codemirror/lang-css": "^6",
+    "@codemirror/lang-html": "^6",
+    "@codemirror/lang-javascript": "^6",
+    "@codemirror/lang-json": "^6",
+    "@codemirror/lang-markdown": "^6",
+    "@codemirror/lang-python": "^6",
+    "@codemirror/language": "^6",
+    "@codemirror/legacy-modes": "^6",
+    "@codemirror/lint": "^6",
+    "@lezer/highlight": "^1",
+    "codemirror": "^6",
+    "fflate": "^0.8"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28",
+    "typescript": "^5"
+  }
+}

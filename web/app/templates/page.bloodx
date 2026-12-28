@@ -13,7 +13,7 @@ pub fn page() -> html.Html needs { sql.Db } fails { sql.Error } {
                 <li>
                     <h2>{name}</h2>
                     <code.Line lang="sh" text={"uvx pywui-cli new my-app -t $id-ts"} />
-                    <p>For JavaScript, leave out <code>-ts</code>.</p>
+                    <p>For JavaScript, leave out <code>-ts</code>.{["react", "preact", "vanilla"].any({ s => s == id }) && <> Or <vein.Link href={"${to.studio()}?project=$id"}>try it in your browser</vein.Link>.</>}</p>
                 </li>
             }}
         </ul>

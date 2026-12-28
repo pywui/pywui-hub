@@ -5,6 +5,7 @@ Plugins, apps and templates for [pywui](https://github.com/pywui/pywui), which m
 - **Plugins** live on PyPI. The site reads their page there: versions, systems, README, downloads. It knows those that pywui brings, finds new ones named `pywui-…` every day, and takes a name at `/add`.
 - **Apps and templates** are added by people with an account, and show once a reviewer has looked at them.
 - **Packages for phones** at `/wheels`, and at `/simple/` for installers: an index of compiled wheels for Android and iPhones, such as `pydantic-core`. See below.
+- **The studio** at `/studio`: write a pywui app and run it in the browser, on a computer or a phone that is drawn. See below.
 - `GET /api/plugins` has the whole list as JSON.
 
 ## Run it
@@ -30,6 +31,24 @@ Say in the release's text where it comes from and what its license is. Only `.wh
 ## The pages of plugins
 
 The pages of the plugins that pywui brings are in `web/public/readmes/`. `python3 scripts/readmes.py ../pywui` writes them again, from `scripts/readmes/` and pywui's documentation.
+
+## The studio
+
+Nothing runs on the server. Each tab has its own Python, made of WebAssembly, and its own files.
+
+- `web/app/studio/` is what one sees: the editor, the console, and the device with its answers (`device.ts`).
+- `web/public/studio/run.html` runs the app. `config.blood` serves it with `Content-Security-Policy: sandbox`, so the code people write has no origin: no cookies, no storage, no requests in someone's name. `run.js` builds the page with esbuild and stands in for Tauri.
+- `web/public/studio/worker.js` is the thread of Python, on [Pyodide](https://pyodide.org). `kernel.py` stands in for the compiled module of pywui; the rest of pywui is the real one.
+
+Changes are kept in the browser. What the app saves stays until the tab is closed.
+
+After a release of pywui, or to change the version of Pyodide in `worker.js`, run `npm install` in `web/` and `python3 scripts/studio.py ../pywui`: it packs pywui, the packages every app needs, and the projects to start from.
+
+It can't build Vue, Svelte or Solid, start other programs, open sockets, or install packages that have no version for WebAssembly.
+
+## Pictures and films of the examples
+
+`web/public/previews/`: for each example of `catalog.blood`, `NAME.webp` (960 × 600), `NAME-640.webp` for the list, and `NAME.mp4`, H.264 without sound. The list only loads the small pictures; a film is loaded when someone points at it.
 
 ## Put it online
 

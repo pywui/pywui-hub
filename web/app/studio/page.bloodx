@@ -1,0 +1,14 @@
+namespace app.studio
+
+pub fn metadata() -> vein.Metadata {
+    vein.Metadata { title: "Pywui Studio", description: "Write a pywui app and run it in your browser: real Python, on a Mac, Windows, Android or iPhone that is drawn for you" }
+}
+
+/// Nothing runs on the server: Python is WebAssembly, and each tab has its own.
+pub fn page() -> html.Html {
+    <>
+        <h1 class="hidden">Pywui Studio</h1>
+        <Studio />
+        <noscript><p class="wide">The studio needs JavaScript. To work on your computer: <code>uvx pywui new my-app</code></p></noscript>
+    </>
+}

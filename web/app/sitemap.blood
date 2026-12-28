@@ -3,7 +3,7 @@ namespace app
 pub fn sitemap() -> Vec<vein.SitemapEntry> needs { sql.Db, std.sys.Env } fails { sql.Error } {
     let site = std.sys.Env.var("SITE_URL") ?? "http://localhost:3000"
     let out: Vec<vein.SitemapEntry> = []
-    for path in ["/", "/wheels", "/apps", "/templates"] { out.push(vein.SitemapEntry { url: "$site$path" }) }
+    for path in ["/", "/wheels", "/apps", "/templates", "/studio"] { out.push(vein.SitemapEntry { url: "$site$path" }) }
     for o in web.officials() { out.push(vein.SitemapEntry { url: "$site${to.plugins.name(o.name)}" }) }
     for p in web.plugins()? { out.push(vein.SitemapEntry { url: "$site${to.plugins.name(p.name)}", last_modified: ui.day(p.released) }) }
     for e in web.examples() { out.push(vein.SitemapEntry { url: "$site${to.apps.slug(e.slug)}" }) }

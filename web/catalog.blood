@@ -80,16 +80,26 @@ pub fn examples() -> Vec<Entry> {
         ("ridge-run", "Ridge Run", "A mountain time trial on a million roads: Python builds them, WebGPU draws them", COMPUTERS)
         ("video-downloader", "Video Downloader", "Search for videos, watch them, and keep them in the quality you choose", COMPUTERS)
         ("accounting", "Accounting", "Double-entry accounting for a small business, with invoices and a balance sheet", COMPUTERS)
+        ("vision", "Vision", "Number plates, QR codes and objects, read live on the device with OpenCV and ONNX Runtime", "mwla")
         ("coins", "Coins", "What you spend, on your computer and your phone. The app of the tutorial", EVERYWHERE)
         ("showcase", "Showcase", "A notes app that uses most of what pywui has", COMPUTERS)
         ("phone", "Phone", "Gyroscope, camera and notifications, in one Python file", PHONES)
         ("pywui-go", "Pywui Go", "Try your app on an Android phone, without a cable or a build", "a")
     ] {
         let repo = "https://github.com/pywui/pywui/tree/main/examples/$slug"
-        all.push(Entry { id: 0, kind: "app", slug: slug.clone(), name: name.clone(), line: line.clone(), about: "", url: "", repo, picture: "", systems: systems.clone(), status: "shown", at: 0, by: "pywui" })
+        all.push(Entry { id: 0, kind: "app", slug: slug.clone(), name: name.clone(), line: line.clone(), about: "", url: "", repo, picture: if slug == "pywui-go" { "" } else { "/previews/$slug.webp" }, systems: systems.clone(), status: "shown", at: 0, by: "pywui" })
     }
     all
 }
+
+/// The examples that the studio can open: scripts/studio.py packs them.
+pub fn in_studio(e: Entry) -> bool { e.id == 0 && ["coins", "showcase", "phone"].any({ s => s == e.slug }) }
+
+/// A picture of this site, `/previews/coins.webp`, has a smaller one beside it and a film.
+pub fn preview(e: Entry) -> Option<str> { if e.picture.starts_with("/previews/") && e.picture.ends_with(".webp") { .Some(e.picture[0..e.picture.len() - 5].clone()) } else { .None } }
+
+/// GitHub's own pictures come through this server, in the size they are shown at.
+pub fn from_github(picture: str) -> bool { config.image_hosts().any({ h => picture.starts_with("https://$h/") }) }
 
 /// The frontends that `pywui new -t` knows. Each also comes with TypeScript.
 pub const FRONTENDS: [(str, str); 6] = [

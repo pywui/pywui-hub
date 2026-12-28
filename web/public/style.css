@@ -75,14 +75,16 @@ dl { margin: 0 0 1.5rem; } dt { color: var(--soft); font-size: 13px; } dd { marg
 
 .apps { list-style: none; padding: 0; margin: 1rem 0 2rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px 32px; }
 .apps a { display: block; color: inherit; text-decoration: none; margin-bottom: .6rem; }
-.apps img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: .5rem; margin-bottom: .75rem; }
+.film { display: block; position: relative; overflow: hidden; aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: .5rem; margin-bottom: .75rem; background: var(--wash); }
+.film :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; } .film video { position: absolute; inset: 0; opacity: 0; transition: opacity .2s; } .film video.on { opacity: 1; }
+.blank { display: grid; place-items: center; } .blank img { width: 56px; height: 56px; }
 .apps strong { display: block; font-size: 16px; font-weight: 500; color: var(--blue); } .apps a:hover strong { text-decoration: underline; }
 .apps small { margin-left: .6rem; color: var(--soft); }
-.shot { max-width: 100%; border: 1px solid var(--line); border-radius: .5rem; margin-top: 1.5rem; }
+.shot { display: block; max-width: 100%; height: auto; overflow: hidden; border: 1px solid var(--line); border-radius: .5rem; margin-top: 1.5rem; }
 .starts { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 0 32px; } .starts h2 { margin-top: 20px; font-size: 16px; } .starts p { margin: 0; color: var(--soft); }
 
 input:not([type=checkbox], [type=search]), textarea { font: inherit; width: 100%; padding: 9px 12px; border: 1px solid light-dark(#8b8d98, #5c6576); border-radius: 6px; background: var(--page); color: inherit; }
-button:not(.targets button, .command button, #theme), .button { display: inline-block; font: 500 14px/20px var(--font-geist); padding: 8px 14px; border: 0; border-radius: 6px; background: var(--button); color: #fff; cursor: pointer; text-decoration: none; }
+button:not(.targets button, .command button, .studio button, #theme), .button { display: inline-block; font: 500 14px/20px var(--font-geist); padding: 8px 14px; border: 0; border-radius: 6px; background: var(--button); color: #fff; cursor: pointer; text-decoration: none; }
 button.quiet { background: none !important; color: var(--blue) !important; padding: .3rem 0 !important; text-decoration: underline; text-underline-offset: .2em; font-weight: 500 !important; }
 form[aria-busy] button { opacity: .5; }
 .stack { display: grid; gap: 1.1rem; max-width: 34rem; } .stack label { display: grid; gap: .3rem; font-weight: 500; } .stack > button { justify-self: start; }
@@ -92,6 +94,8 @@ form[aria-busy] button { opacity: .5; }
 [role=alert] { color: light-dark(#a3161c, #ff9d95); font-weight: 500; } p[role=status]:not(.tally) { background: var(--wash); padding: .9rem 1rem; border-radius: .5rem; }
 .mine { list-style: none; padding: 0; } .mine li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; border-top: 1px solid var(--line); padding: .5rem 0; } .mine form { margin-left: auto; }
 .look { border-top: 1px solid var(--line); } .look pre { white-space: pre-wrap; background: var(--wash); padding: 1rem; border-radius: .5rem; }
+
+.shot img { display: block; width: 100%; height: auto; }
 
 /* A README, written for another site: held to this column. */
 .prose { margin-top: 40px; padding-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

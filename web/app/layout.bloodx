@@ -4,7 +4,7 @@ pub fn layout_metadata() -> vein.Metadata {
     vein.Metadata {
         title: "Pywui Hub", description: "Plugins, apps and templates for pywui: native apps in Python with a web page"
         theme: "#ffffff"
-        extra: <><vein.GoogleFont family="Geist" /><link rel="stylesheet" href="/fonts/geist-mono.css" /><link rel="stylesheet" href="/style.css" /><script src="/theme.js"></script></>
+        extra: <><vein.GoogleFont family="Geist" /><link rel="stylesheet" href="/fonts/geist-mono.css" /><link rel="stylesheet" href="/style.css" /><script src="/theme.js"></script><script src="/preview.js" defer></script></>
     }
 }
 
@@ -21,6 +21,7 @@ pub fn layout(move children: html.Html) -> html.Html {
                         <vein.Link href={to.wheels()}>For phones</vein.Link>
                         <vein.Link href={to.apps()}>Apps</vein.Link>
                         <vein.Link href={to.templates()}>Templates</vein.Link>
+                        <vein.Link href={to.studio()}>Studio</vein.Link>
                         <vein.Link href={to.add()} class="add">Add yours</vein.Link>
                         <vein.Link href={to.account()}>Account</vein.Link>
                         <button id="theme" type="button" aria-label="Switch between white and dark"></button>
