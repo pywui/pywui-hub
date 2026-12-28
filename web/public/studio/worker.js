@@ -32,7 +32,10 @@ function shortcut(site) {
     const places = HERE.includes(file) ? [`${site}/studio/wheels/${file}`] : [url, `${site}/api/pyodide/${PYODIDE}/${file}`];
     let turn = 0;
     return again(async () => {
-      const res = await real(places[turn++ % places.length], options);
+      // The version is in the name, so a kept file is good. Asking whether it changed breaks Safari:
+      // it checks the fingerprint against the empty answer 304.
+      const cache = turn === 0 ? "force-cache" : "reload";
+      const res = await real(places[turn++ % places.length], { ...options, cache });
       if (!res.ok) throw new Error(`${file}: ${res.status}`);
       return res;
     });
