@@ -1,0 +1,7 @@
+/// For the apps without a card in public/cards/.
+namespace app.apps.slug
+
+pub fn opengraph_image(params: vein.Params) -> html.Html needs { sql.Db, std.sys.Fs } fails { sql.Error, vein.Halt } {
+    let e = find(params.get("slug"))? ?? fail vein.Halt.NotFound
+    ui.card(e.name, e.line)
+}

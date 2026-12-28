@@ -1,7 +1,7 @@
 namespace app.apps
 
 pub const REVALIDATE: u64 = 300
-pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Apps made with pywui", description: "What people build with pywui, with their source code" } }
+pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Apps made with pywui", description: "What people build with pywui, with their source code", image: "/cards/apps.jpg" } }
 
 pub fn page() -> html.Html needs { sql.Db } fails { sql.Error } {
     let theirs = web.entries("app")?

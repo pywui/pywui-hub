@@ -1,0 +1,8 @@
+namespace app.plugins.name
+
+pub fn opengraph_image(params: vein.Params) -> html.Html needs { sql.Db, std.sys.Fs } fails { sql.Error, vein.Halt } {
+    let name = params.get("name")
+    if web.official(name) is .Some(o) { return ui.card(name, o.what) }
+    let p = web.plugin(name)? ?? fail vein.Halt.NotFound
+    ui.card(p.short(), p.line)
+}

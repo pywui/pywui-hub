@@ -130,7 +130,7 @@ test "the index lists only wheels for phones, with their fingerprints" {
 test "each example has its picture and its film" {
     provide { std.sys.Host } {
         for e in web.examples() {
-            if web.preview(e) is .Some(file) { for end in [".webp", "-640.webp", ".mp4"] { assert std.sys.Fs.stat("public$file$end")?.len > 1000 } }
+            if web.preview(e) is .Some(file) { for end in [".webp", "-640.webp", ".mp4"] { assert std.sys.Fs.stat("public$file$end")?.len > 1000 }; assert std.sys.Fs.stat("public/cards/${e.slug}.jpg")?.len > 1000 }
             if web.in_studio(e) { assert std.sys.Fs.stat("public/studio/projects/${e.slug}.json")?.len > 1000 }
         }
     }

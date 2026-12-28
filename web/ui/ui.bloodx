@@ -38,3 +38,33 @@ pub fn day(at: i64) -> str {
     let y = yoe + era * 400 + (if m <= 2 { 1 } else { 0 })
     "$y-${if m < 10 { "0" } else { "" }}$m-${if d < 10 { "0" } else { "" }}$d"
 }
+
+/// The picture for a shared link, 1200 x 630 like all of them: `picture` is its text and lines.
+pub fn card(title: str, line: str) -> html.Html needs { std.sys.Fs } {
+    let name = short(title, 44)
+    let size = if name.len() < 16 { 104.0 } else if name.len() < 26 { 84.0 } else { 64.0 }
+    <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+        <rect width="1200" height="630" fill="#24567d" />
+        <rect x="64" y="52" width="52" height="52" rx="13" fill="#ffffff" />
+        <g transform="translate(71 59) scale(0.095) translate(-56 -56)">
+            <circle cx="196" cy="196" r="50" fill="#3f7db0" /><path d="M 158.4 299.4 A 110 110 0 1 1 299.4 158.4" fill="none" stroke="#3f7db0" stroke-width="54" stroke-linecap="round" />
+            <circle cx="316" cy="316" r="50" fill="#ffd043" /><path d="M 353.6 212.6 A 110 110 0 1 1 212.6 353.6" fill="none" stroke="#ffd043" stroke-width="54" stroke-linecap="round" />
+        </g>
+        <vein.Text font="public/fonts/Geist-SemiBold.ttf" text="Pywui Hub" x={132.0} y={88.0} size={28.0} fill="#ffffff" />
+        <vein.Text font="public/fonts/Geist-SemiBold.ttf" text={name} x={64.0} y={310.0} size={size} fill="#ffffff" />
+        <vein.Text font="public/fonts/Geist-Regular.ttf" text={short(line, 150)} x={64.0} y={386.0} size={36.0} fill="#dbe8f2" width={1020.0} />
+    </svg>
+}
+
+/// The first `most` characters, ending on a word.
+fn short(text: str, most: u64) -> str {
+    let out = ""
+    let n: u64 = 0
+    for word in text.replace("\n", " ").split(" ") {
+        n += word.char_count() + 1
+        if n > most + 1 { return if out.is_empty() { "…" } else { "$out…" } }
+        if !out.is_empty() { out.push(" ") }
+        out.push(word)
+    }
+    out
+}

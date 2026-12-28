@@ -3,8 +3,8 @@ namespace app
 pub fn layout_metadata() -> vein.Metadata {
     vein.Metadata {
         title: "Pywui Hub", description: "Plugins, apps and templates for pywui: native apps in Python with a web page"
-        theme: "#ffffff"
-        extra: <><vein.GoogleFont family="Geist" /><link rel="stylesheet" href="/fonts/geist-mono.css" /><link rel="stylesheet" href="/style.css" /><script src="/theme.js"></script><script src="/preview.js" defer></script></>
+        base: web.SITE.clone(), image: "/cards/hub.jpg", theme: "#ffffff"
+        extra: <><meta property="og:site_name" content="Pywui Hub" /><meta property="og:type" content="website" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><vein.GoogleFont family="Geist" /><link rel="stylesheet" href="/fonts/geist-mono.css" /><link rel="stylesheet" href="/style.css" /><script src="/theme.js"></script><script src="/preview.js" defer></script></>
     }
 }
 

@@ -11,6 +11,8 @@ pub fn headers() -> Vec<vein.Header> {
         // Films and pictures, a new name for a new one. The second line is for Vercel, close to visitors.
         vein.Header { path: "/previews/*all", name: "Cache-Control", value: "public, max-age=604800" }
         vein.Header { path: "/previews/*all", name: "Vercel-CDN-Cache-Control", value: "max-age=31536000" }
+        vein.Header { path: "/cards/*all", name: "Cache-Control", value: "public, max-age=604800" }
+        vein.Header { path: "/cards/*all", name: "Vercel-CDN-Cache-Control", value: "max-age=31536000" }
         vein.Header { path: "/studio/*all", name: "Vercel-CDN-Cache-Control", value: "max-age=31536000" }
         vein.Header { path: "/studio/*all", name: "Access-Control-Allow-Origin", value: "*" }
     ]

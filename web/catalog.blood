@@ -92,6 +92,9 @@ pub fn examples() -> Vec<Entry> {
     all
 }
 
+/// The address people know. Pages are made during the build, which has no settings of the host.
+pub const SITE: str = "https://pywui-hub.vercel.app"
+
 /// The examples that the studio can open: scripts/studio.py packs them.
 pub fn in_studio(e: Entry) -> bool { e.id == 0 && ["coins", "showcase", "phone"].any({ s => s == e.slug }) }
 

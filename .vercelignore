@@ -1,0 +1,11 @@
+.blood/
+.vein/
+out/
+gen/
+node_modules/
+.env
+.env.local
+*.db
+*.db-wal
+*.db-shm
+.vercel

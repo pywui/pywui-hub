@@ -1,7 +1,7 @@
 namespace app.wheels
 
 pub const REVALIDATE: u64 = 300
-pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Python packages for phones", description: "Compiled packages such as pydantic-core, for Android and iPhones" } }
+pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Python packages for phones", description: "Compiled packages such as pydantic-core, for Android and iPhones", image: "/cards/wheels.jpg" } }
 
 pub fn page() -> html.Html needs { sql.Db, std.sys.Clock, vein.Outbound } fails { sql.Error } {
     let all = web.wheels()?

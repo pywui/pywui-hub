@@ -1,7 +1,7 @@
 namespace app.templates
 
 pub const REVALIDATE: u64 = 300
-pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Templates for pywui", description: "Start a pywui app with the frontend you know" } }
+pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Templates for pywui", description: "Start a pywui app with the frontend you know", image: "/cards/templates.jpg" } }
 
 pub fn page() -> html.Html needs { sql.Db } fails { sql.Error } {
     let theirs = web.entries("template")?

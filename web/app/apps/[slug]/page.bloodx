@@ -3,13 +3,13 @@ namespace app.apps.slug
 pub const REVALIDATE: u64 = 300
 pub fn static_params() -> Vec<vein.Params> { [vein.Params.of([("slug", e.slug.clone())]) for e in web.examples()] }
 
-fn find(slug: str) -> Option<web.Entry> needs { sql.Db } fails { sql.Error } {
+pub fn find(slug: str) -> Option<web.Entry> needs { sql.Db } fails { sql.Error } {
     for e in web.examples() { if e.slug == slug { return .Some(e.clone()) } }
     web.entry("app", slug)?
 }
 
-pub fn metadata(params: vein.Params) -> vein.Metadata needs { sql.Db, std.sys.Env } fails { sql.Error } {
-    if find(params.get("slug"))? is .Some(e) { vein.Metadata { title: "${e.name}, made with pywui", description: e.line.clone(), image: if e.picture.starts_with("/") { "${std.sys.Env.var("SITE_URL") ?? ""}${e.picture}" } else { e.picture.clone() } } } else { vein.Metadata {} }
+pub fn metadata(params: vein.Params) -> vein.Metadata needs { sql.Db } fails { sql.Error } {
+    if find(params.get("slug"))? is .Some(e) { vein.Metadata { title: "${e.name}, made with pywui", description: e.line.clone(), image: if web.preview(e) is .Some(_) { "/cards/${e.slug}.jpg" } else { "" } } } else { vein.Metadata {} }
 }
 
 pub fn page(params: vein.Params) -> html.Html needs { sql.Db, vein.Outbound, vein.Cache, std.sys.Clock } fails { sql.Error, vein.Halt } {

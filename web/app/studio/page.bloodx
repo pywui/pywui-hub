@@ -1,7 +1,7 @@
 namespace app.studio
 
 pub fn metadata() -> vein.Metadata {
-    vein.Metadata { title: "Pywui Studio", description: "Write a pywui app and run it in your browser: real Python, on a Mac, Windows, Android or iPhone that is drawn for you" }
+    vein.Metadata { title: "Pywui Studio", description: "Write a pywui app and run it in your browser: real Python, on a Mac, Windows, Android or iPhone that is drawn for you", image: "/cards/studio.jpg" }
 }
 
 /// Nothing runs on the server: Python is WebAssembly, and each tab has its own.

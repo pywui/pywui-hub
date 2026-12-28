@@ -50,6 +50,10 @@ It can't build Vue, Svelte or Solid, start other programs, open sockets, or inst
 
 `web/public/previews/`: for each example of `catalog.blood`, `NAME.webp` (960 × 600), `NAME-640.webp` for the list, and `NAME.mp4`, H.264 without sound. The list only loads the small pictures; a film is loaded when someone points at it.
 
+## Pictures for shared links
+
+Each page has a card of 1200 × 630 for WhatsApp, Facebook, LinkedIn, X and others. Those in `web/public/cards/` come from `scripts/cards.py`: run it after a change to the examples. The server draws the others, for plugins and for apps that people add (`opengraph_image.bloodx`). They need full addresses, from `web.SITE` in `catalog.blood`: change it with the domain.
+
 ## Put it online
 
 Set `DATABASE_URL` (Postgres), `SITE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CRON_SECRET`, and `MAIL_KEY` with `MAIL_FROM` for e-mails. In the GitHub repository, set the variable `SITE_URL` and the secret `CRON_SECRET` for the daily search.
