@@ -643,7 +643,19 @@ def _become(name):
     system = name
     sys_name, title, release, machine = SYSTEMS[name]
     sys.platform = sys_name
-    _platform.system, _platform.release, _platform.machine = lambda: title, lambda: release, lambda: machine
+    # `platform` asks the system itself for the rest, in ways that a browser doesn't have
+    version = {"macos": "Darwin Kernel Version 25.4.0", "windows": "10.0.26200", "linux": "#1 SMP PREEMPT_DYNAMIC"}.get(name, "")
+    _platform._uname_cache = _platform.uname_result(title, "studio", release, version, machine)
+    _platform._platform_cache.clear()
+    _platform._Processor.get = classmethod(lambda cls: {"macos": "arm", "windows": "AMD64 Family 25", "linux": "x86_64"}.get(name, ""))
+    _platform.architecture = lambda *args, **kwargs: ("64bit", {"windows": "WindowsPE", "linux": "ELF", "android": "ELF"}.get(name, "Mach-O"))
+    _platform.mac_ver = lambda *args, **kwargs: ("26.4", ("", "", ""), machine) if name == "macos" else ("", ("", "", ""), "")
+    _platform.win32_ver = lambda *args, **kwargs: ("11", version, "SP0", "Multiprocessor Free") if name == "windows" else ("", "", "", "")
+    _platform.libc_ver = lambda *args, **kwargs: ("glibc", "2.39") if name == "linux" else ("", "")
+    android = ("16", 36, "Google", "Pixel 10", "frankel", True) if name == "android" else ("", 0, "", "", "", False)
+    _platform.android_ver = lambda *args, **kwargs: _platform.AndroidVer(*android)
+    ios = ("iOS", "26.0", "iPhone17,1", True) if name == "ios" else ("", "", "", False)
+    _platform.ios_ver = lambda *args, **kwargs: _platform.IOSVersionInfo(*ios)
     if name == "android":
         sys.getandroidapilevel = lambda: 36
     elif hasattr(sys, "getandroidapilevel"):
