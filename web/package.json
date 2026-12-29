@@ -14,7 +14,8 @@
     "@codemirror/lint": "^6",
     "@lezer/highlight": "^1",
     "codemirror": "^6",
-    "fflate": "^0.8"
+    "fflate": "^0.8",
+    "uqr": "^0.1"
   },
   "devDependencies": {
     "esbuild": "^0.28",

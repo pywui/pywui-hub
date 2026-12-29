@@ -120,6 +120,12 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([esbuild, *entries, "--bundle", "--splitting", "--format=esm", "--minify", "--target=es2022", f"--outbase={Path(tmp).resolve() / 'in'}", f"--outdir={out / 'js'}", "--log-level=error"], cwd=tmp, check=True)
     print("js", json.loads((modules / "pywui/package.json").read_text())["version"], len(entries), "modules", sum(f.stat().st_size for f in (out / "js").rglob("*.js")) // 1000, "kB")
 
+# --- what Pywui Go runs an app with, as `pywui go` sends it
+cli = pywui / "python/pywui-cli/src/pywui_cli"
+go = {"main.py": (cli / "_android_dev.py").read_text(), "changes": "", "pywui_cli/__init__.py": ""}
+go |= {f"pywui_cli/{n}.py": (cli / f"{n}.py").read_text() for n in ("_runner", "_hot_reload", "_red_screen")}
+(out / "go.json").write_text(json.dumps(go))
+
 # --- the projects
 SKIP = {"node_modules", ".venv", "dist", "target", "__pycache__", "frontend", "src-android", "src-ios", ".vscode", "e2e"}
 TEXT = {".py", ".toml", ".ts", ".tsx", ".js", ".jsx", ".css", ".html", ".json", ".md", ".svg", ".typed", ""}

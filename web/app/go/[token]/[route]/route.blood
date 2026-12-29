@@ -1,0 +1,10 @@
+/// What Pywui Go asks for, on a phone that scanned the code of the studio.
+namespace app.go.token.route
+
+pub fn post(ctx: vein.Ctx, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock, vein.Limits } fails { sql.Error } {
+    if req.body_bytes().len() > 1_000_000 { return http.Response.status(413) }
+    let res = web.go_answer(ctx.param("token"), ctx.param("route"), std.text.from_utf8_slice(req.body_bytes()) ?? "")?
+    // Whoever tries tokens has to be slow.
+    if res.status == 404 && !vein.allow("go ${ctx.ip()}", 100, 600) { return http.Response.status(429) }
+    res.with_header("Cache-Control", "no-store")
+}

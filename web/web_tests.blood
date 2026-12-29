@@ -62,6 +62,48 @@ test "GitHub isn't offered without its keys, and nobody comes back who didn't le
     }
 }
 
+priv fn leave(token: str, owner: str, seq: str, body: str, from: str) -> http.TestReq {
+    http.TestReq.post("/api/go").host("x.dev").header("Origin", from).header("X-Go-Token", token).header("X-Go-Owner", owner).header("X-Go-Seq", seq).body_text(body)
+}
+priv fn knock(path: str, body: str) -> (u16, str) needs { http.Exchange } {
+    let res = http.call_exchange(http.TestReq.post(path).host("x.dev").body_text(body))
+    (res.status, (try res.body_text()).ok() ?? "")
+}
+
+test "an app goes from the studio to a phone" {
+    // The two signs of gzip can't stand in a text, so the app goes in below the route here.
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let _ = sql.migrate(migrations())?
+        provide { gen.App, vein.Runtime } {
+            assert http.call_exchange(leave("", "", "1", "not an archive, but long enough", "http://x.dev")).status == 400
+            assert http.call_exchange(leave("", "", "1", "not an archive, but long enough", "http://evil.dev")).status == 403
+            let k = go_keep(GoKeys { token: "", owner: "" }, 5, [1, 2, 3])? ?? GoKeys { token: "", owner: "" }
+            assert k.token.len() == 8 && k.owner.len() == 48 && !sql"SELECT owner FROM go_apps".scalar<str>()?.contains(k.owner)
+
+            assert knock("/go/${k.token}/open", "{\"model\":\"Pixel <8>\"}").0 == 200 && knock("/go/aaaaaaaa/open", "{}").0 == 404 && knock("/go/${k.token}/etc", "{}").0 == 404
+            assert knock("/go/${k.token}/events", "{\"since\":5}").1 == "{\"seq\":5,\"events\":[],\"wait\":2}"
+            // The new one takes its place, an older one doesn't, and nobody else's.
+            assert go_keep(k, 6, [9])? is .Some(same) && same.token == k.token && go_keep(k, 6, [8])? is .Some(other) && other.token != k.token
+            assert go_keep(GoKeys { token: k.token.clone(), owner: "x" }, 9, [8])? is .Some(third) && third.token != k.token
+            assert knock("/go/${k.token}/events", "{\"since\":5}").1.contains("\"restart\":true") && sql"SELECT archive FROM go_apps WHERE token = ${k.token}".scalar<Vec<u8>>()? == [9u8].to_vec()
+
+            assert knock("/go/${k.token}/log", "{\"lines\":[\"\\u001b[31mred\\u001b[0m\",\"two\"]}").0 == 200
+            let news = go_news(k, 0)? ?? GoNews { phone: "", here: false, lines: [] }
+            assert news.phone == "Pixel <8>" && news.here && news.lines.len() == 2 && news.lines[0].text == "red"
+            assert go_news(k, news.lines[1].id)? is .Some(later) && later.lines.is_empty() && go_news(GoKeys { token: k.token.clone(), owner: "x" }, 0)? is .None
+            for _ in 0..12u64 { let _ = knock("/go/${k.token}/log", "{\"lines\":[${std.text.join(Vec.filled<str>(100, "\"x\""), ",")}]}") }
+            assert sql"SELECT count(*) FROM go_lines".scalar<i64>()? <= 1_000
+
+            go_drop(GoKeys { token: k.token.clone(), owner: "x" })?
+            assert knock("/go/${k.token}/events", "{}").0 == 200
+            go_drop(k)?
+            assert knock("/go/${k.token}/events", "{}").0 == 404
+            let _ = sql"UPDATE go_apps SET until = 1".exec()?
+            assert knock("/go/${go_token()?}/open", "{}").0 == 404 && go_keep(k, 7, [1])? is .Some(_) && sql"SELECT count(*) FROM go_apps".scalar<i64>()? == 1
+        }
+    }
+}
+
 test "a plugin's README can't bring a script" {
     provide { std.sys.Host, sql.sqlite.Memory } {
         let _ = sql.migrate(migrations())?

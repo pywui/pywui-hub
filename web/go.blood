@@ -1,0 +1,129 @@
+/// Apps on their way from the studio to a phone with Pywui Go. A page in a browser can't wait for a
+/// phone to connect, so the app passes through here: an archive that nobody opens on the way.
+///
+/// Pywui Go speaks to it as to `pywui go` on a computer (`go.py` in pywui has the protocol), below
+/// `/go/{token}/`. The token is in the code that the phone scans; the owner's secret stays in the
+/// studio, and is needed to change the app or to read what it prints.
+namespace web
+
+/// Vercel takes 4.5 MB in a request.
+pub const GO_MOST: u64 = 4_000_000
+const GO_SECS: i64 = 86_400
+/// How many apps at once, and lines of one.
+const GO_APPS: i64 = 500
+const GO_LINES: i64 = 1_000
+/// Seconds between two questions of a phone.
+const GO_WAIT: u64 = 2
+
+@derive(sql.Row)
+struct GoApp { seq: i64, archive: Vec<u8> }
+@derive(sql.Row)
+struct GoState { phone: str, seen: i64 }
+@derive(sql.Row, std.Json)
+pub struct GoLine { pub id: i64, pub text: str }
+
+@derive(std.Json)
+pub struct GoKeys { pub token: str, pub owner: str }
+/// What the studio shows. `here`: a phone asked within the last ten seconds or so.
+@derive(std.Json)
+pub struct GoNews { pub phone: str, pub here: bool, pub lines: Vec<GoLine> }
+
+fn go_hash(secret: str) -> str {
+    let out = ""
+    std.enc.push_hex(mut out, std.crypto.sha256(secret), 32)
+    out
+}
+
+/// Can be typed: no 0 and o, 1, l and i. Eight of them, as Pywui Go wants.
+fn go_token() -> str needs { std.sys.Random } fails { std.os.Errno } {
+    let letters = "abcdefghjkmnpqrstuvwxyz23456789"
+    let out = ""
+    while out.len() < 8 {
+        for b in std.sys.Random.bytes(16)? {
+            // 248 is 8 times 31: all of them are as likely.
+            if b < 248 && out.len() < 8 { let at = (b % 31).to_u64(); out.push(letters[at..at + 1]) }
+        }
+    }
+    out
+}
+
+/// Keeps an app for a day. With the keys of one that is there it takes its place, and the phones
+/// follow. `None` when there are too many.
+pub fn go_keep(keys: GoKeys, seq: i64, archive: Vec<u8>) -> Option<GoKeys> needs { sql.Db, std.sys.Clock, std.sys.Random } fails { sql.Error, std.os.Errno } {
+    let at = now()
+    if !keys.token.is_empty() && sql"UPDATE go_apps SET seq = $seq, archive = $archive, until = ${at + GO_SECS} WHERE token = ${keys.token} AND owner = ${go_hash(keys.owner)} AND until > $at AND seq < $seq".exec()? == 1 { return .Some(keys.clone()) }
+    let _ = sql"DELETE FROM go_apps WHERE until < $at".exec()?
+    if sql"SELECT count(*) FROM go_apps".scalar<i64>()? >= GO_APPS { return .None }
+    let owner = ""
+    std.enc.push_hex(mut owner, std.sys.Random.bytes(24)?, 24)
+    let new = GoKeys { token: go_token()?, owner }
+    let _ = sql"INSERT INTO go_apps(token, owner, seq, archive, phone, seen, until) VALUES(${new.token}, ${go_hash(new.owner)}, $seq, $archive, ${""}, 0, ${at + GO_SECS})".exec()?
+    .Some(new)
+}
+
+pub fn go_drop(keys: GoKeys) needs { sql.Db } fails { sql.Error } { let _ = sql"DELETE FROM go_apps WHERE token = ${keys.token} AND owner = ${go_hash(keys.owner)}".exec()? }
+
+/// What happened on the phone after line `after`; `None` without such an app.
+pub fn go_news(keys: GoKeys, after: i64) -> Option<GoNews> needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let app = sql"SELECT phone, seen FROM go_apps WHERE token = ${keys.token} AND owner = ${go_hash(keys.owner)} AND until > ${now()}".query_opt<GoState>()? ?? return .None
+    let lines = sql"SELECT id, text FROM go_lines WHERE token = ${keys.token} AND id > $after ORDER BY id LIMIT 200".query_as<GoLine>()?
+    .Some(GoNews { phone: app.phone.clone(), here: app.seen > now() - 15, lines })
+}
+
+@derive(std.Json)
+struct GoOpen { model: str = "" }
+@derive(std.Json)
+struct GoSince { since: i64 = 0 }
+@derive(std.Json)
+struct GoLog { lines: Vec<str> = [] }
+@derive(std.Json)
+struct GoEvent { restart: bool }
+@derive(std.Json)
+struct GoEvents { seq: i64, events: Vec<GoEvent>, wait: u64 }
+
+/// The answer to a phone; 404 tells it that the app is gone.
+pub fn go_answer(token: str, route: str, body: str) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let at = now()
+    let gone = http.Response.text(404, "not here")
+    let seq = sql"SELECT seq FROM go_apps WHERE token = $token AND until > $at".scalar_opt<i64>()? ?? return gone
+    match route {
+        "open" => {
+            let app = sql"SELECT seq, archive FROM go_apps WHERE token = $token".query_opt<GoApp>()? ?? return gone
+            let model = go_plain((std.json.decode<GoOpen>(body) ?? GoOpen {}).model, 60)
+            let _ = sql"UPDATE go_apps SET phone = ${if model.is_empty() { "A phone" } else { model }}, seen = $at WHERE token = $token".exec()?
+            http.Response.bytes(200, app.archive.clone()).with_content_type("application/octet-stream")
+        }
+        "events" => {
+            // Not at each question: reading would become writing.
+            let _ = sql"UPDATE go_apps SET seen = $at WHERE token = $token AND seen < ${at - 5}".exec()?
+            let since = (std.json.decode<GoSince>(body) ?? GoSince {}).since
+            http.Response.json(200, GoEvents { seq, events: if since == seq { [] } else { [GoEvent { restart: true }] }, wait: GO_WAIT })
+        }
+        "log" => {
+            let sent = std.json.decode<GoLog>(body) ?? GoLog {}
+            let kept: u64 = 0
+            for line in sent.lines {
+                if kept == 100 { break }
+                kept += 1
+                let _ = sql"INSERT INTO go_lines(token, text) VALUES($token, ${go_plain(line, 2000)})".exec()?
+            }
+            if kept > 0 { let _ = sql"DELETE FROM go_lines WHERE token = $token AND id <= (SELECT id FROM go_lines WHERE token = $token ORDER BY id DESC LIMIT 1 OFFSET $GO_LINES)".exec()? }
+            http.Response.text(200, "{}")
+        }
+        "exit" => http.Response.text(200, "{}")
+        _ => gone
+    }
+}
+
+/// Without the colours of a terminal and other signs that don't show.
+fn go_plain(text: str, most: u64) -> str {
+    let out = ""
+    let coded = false
+    for c in text.chars() {
+        if out.len() >= most { break }
+        if c == 27 { coded = true; continue }
+        if coded { if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') { coded = false }; continue }
+        if c >= 32 && c != 127 || c == 9 { out.push_char(c) }
+    }
+    out
+}

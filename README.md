@@ -40,6 +40,8 @@ Nothing runs on the server. Each tab has its own Python, made of WebAssembly, an
 - `web/public/studio/run.html` runs the app. `config.blood` serves it with `Content-Security-Policy: sandbox`, so the code people write has no origin: no cookies, no storage, no requests in someone's name. `run.js` builds the page with esbuild and stands in for Tauri.
 - `web/public/studio/worker.js` is the thread of Python, on [Pyodide](https://pyodide.org). `kernel.py` stands in for the compiled module of pywui; the rest of pywui is the real one.
 
+**On a real phone.** The button Phone shows a code for [Pywui Go](https://pywui.vercel.app/guide/android-go) 0.9. A page can't wait for a phone to connect, so this is the one thing that passes through the server: `app/studio/go.ts` makes an archive as `pywui go` does, with the page already built, and `web/go.blood` keeps it for a day and hands it over, along with what the app prints. The phone gets the packages from PyPI itself. `web/public/studio/go.json` is the runner, from pywui-cli; it has to fit the pywui in Pywui Go.
+
 Changes are kept in the browser. What the app saves stays until the tab is closed.
 
 After a release of pywui, or to change the version of Pyodide in `worker.js`, run `npm install` in `web/` and `python3 scripts/studio.py ../pywui`: it packs pywui, the packages every app needs, and the projects to start from.

@@ -709,6 +709,38 @@ def _project():
     return app, data.get("project", {}).get("dependencies", []), settings.get("ts-client")
 
 
+def describe():
+    """What Pywui Go wants to know of the project: as `pywui go` reads it on a computer."""
+    import json
+    import re
+    import tomllib
+
+    app, needs, _ = _project()
+    package = app.partition(":")[0].split(".")[0]
+    folder = PROJECT / "src-python" / package
+    config = tomllib.loads((folder / "app.toml").read_text("utf-8"))
+    project = tomllib.loads((PROJECT / "pyproject.toml").read_text("utf-8"))
+    phone = project.get("tool", {}).get("pywui", {}).get("android", {})
+    window = (config.get("app", {}).get("windows") or [{}])[0]
+    color = str(window.get("backgroundColor", ""))
+    icons = [str(i) for i in config.get("bundle", {}).get("icon", []) if str(i).endswith(".png")]
+    return json.dumps({
+        "app": app,
+        "frontend": f"{package}/{config.get('build', {}).get('frontendDist', './frontend').removeprefix('./').strip('/')}",
+        "icon": f"src-python/{package}/{icons[0]}" if icons else "",
+        "kotlin": any(folder.rglob("*.kt")),
+        "session": {
+            "name": str(config.get("productName", package)),
+            "color": color if re.fullmatch("#[0-9a-fA-F]{6}", color) else None,
+            "edge_to_edge": bool(phone.get("edge-to-edge", False)),
+            "fullscreen": bool(phone.get("fullscreen", False)),
+            "orientation": str(phone.get("orientation", "auto")),
+            "requirements": [str(n) for n in needs],
+            "indexes": [str(u) for u in phone.get("index-urls", [])] or ["https://pypi.flet.dev"],
+        },
+    })
+
+
 _have: set = set()
 
 

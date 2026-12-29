@@ -231,7 +231,8 @@ function load(url) {
   return loaded.get(url);
 }
 
-async function build(files) {
+/** `real`: for a phone, where the page has files next to it. Otherwise all of it is in one. */
+async function build(files, real = false) {
   builder ??= again(async () => {
     const esbuild = await import(ESBUILD + "esm/browser.min.js");
     await esbuild.initialize({ wasmURL: ESBUILD + "esbuild.wasm" });
@@ -251,7 +252,7 @@ async function build(files) {
   const asData = (path) => dataUrl(path, files[`public${path}`]);
   for (const el of doc.querySelectorAll("[src], link[href]")) {
     const name = el.hasAttribute("src") ? "src" : "href";
-    if (`public${el.getAttribute(name)}` in files) el.setAttribute(name, asData(el.getAttribute(name)));
+    if (`public${el.getAttribute(name)}` in files) real || el.setAttribute(name, asData(el.getAttribute(name)));
     else if (el.localName === "link" && el.rel === "stylesheet" && find(files, join("", el.getAttribute(name)))) from.unshift(join("", el.getAttribute(name))), el.remove();
   }
   let jsx = "react";
@@ -304,21 +305,31 @@ async function build(files) {
         if (query === "url" || !(kind in LOADERS)) return { contents: dataUrl(path, file), loader: "text" };
         let text = file;
         // files of public/ have no address here
-        if (kind !== "css" && kind !== "json") for (const f of shared) text = text.replaceAll(`"${f.slice(6)}"`, JSON.stringify(asData(f.slice(6))));
+        if (!real && kind !== "css" && kind !== "json") for (const f of shared) text = text.replaceAll(`"${f.slice(6)}"`, JSON.stringify(asData(f.slice(6))));
         return { contents: text, loader: LOADERS[kind] };
       });
     },
   };
   const result = await esbuild.build({
-    entryPoints: ["app"], bundle: true, write: false, outfile: "app.js", format: "esm", target: "esnext", charset: "utf8", sourcemap: "inline", sourcesContent: true,
+    entryPoints: ["app"], bundle: true, write: false, outfile: "app.js", format: "esm", target: "esnext", charset: "utf8", ...(real ? { minify: true } : { sourcemap: "inline", sourcesContent: true }),
     jsx: "automatic", jsxImportSource: jsx, logLevel: "silent", plugins: [plugin],
-    define: { "import.meta.env": JSON.stringify({ MODE: "development", DEV: true, PROD: false, SSR: false, BASE_URL: "/" }), "import.meta.hot": "undefined", "process.env.NODE_ENV": '"development"' },
+    define: { "import.meta.env": JSON.stringify({ MODE: real ? "production" : "development", DEV: !real, PROD: real, SSR: false, BASE_URL: "/" }), "import.meta.hot": "undefined", "process.env.NODE_ENV": real ? '"production"' : '"development"' },
   }).catch((e) => {
     if (!e.errors) throw e;
     const lines = e.errors.map(({ text, location: l }) => (l ? `${l.file.replace(/^\w+:/, "")}:${l.line}:${l.column + 1}: ${text}\n    ${l.lineText.trim()}` : text));
     throw new Error(lines.join("\n"));
   });
   const code = (ext) => result.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? "";
+  if (real) {
+    // files, not scripts in the page: the policy of the app only lets those run
+    const link = Object.assign(doc.createElement("link"), { rel: "stylesheet" });
+    link.setAttribute("href", "/app.css");
+    const module = Object.assign(doc.createElement("script"), { type: "module" });
+    module.setAttribute("src", "/app.js");
+    doc.head.append(link);
+    doc.body.append(module);
+    return { "index.html": `<!doctype html>\n${doc.documentElement.outerHTML}`, "app.css": code(".css"), "app.js": code(".js") };
+  }
   const css = doc.createElement("style");
   css.textContent = code(".css");
   doc.head.append(css);
@@ -376,6 +387,8 @@ const fromStudio = {
     startWorker(m.kept);
     if (m.start) worker.postMessage({ t: "start", files: project.files, system: project.system });
   },
+  /** The page as files, for a phone. */
+  pack: ({ id }) => void build(project.files, true).then((files) => tell("packed", { id, files }), (e) => tell("packed", { id, error: String(e.message ?? e) })),
   python: ({ m }) => worker.postMessage(m),
   toPage: ({ m }) => toPage(m),
   close() {

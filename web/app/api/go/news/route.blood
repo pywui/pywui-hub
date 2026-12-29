@@ -1,0 +1,8 @@
+/// Which phone has the app, and what it prints.
+namespace app.api.go.news
+
+pub fn get(ctx: vein.Ctx, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let keys = web.GoKeys { token: req.header("X-Go-Token") ?? "", owner: req.header("X-Go-Owner") ?? "" }
+    let news = web.go_news(keys, std.num.parse_i64(ctx.query("after") ?? "") ?? 0)? ?? return http.Response.status(404)
+    http.Response.json(200, news).with_header("Cache-Control", "no-store")
+}

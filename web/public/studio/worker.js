@@ -85,6 +85,7 @@ async function boot({ site, zip, source, kept }) {
       found.destroy();
     },
     invoke: (m) => kernel.invoke(m.id, m.command, py.runPython("lambda b: b.to_bytes()")(m.body ?? new TextEncoder().encode("{}")), toPy(m.headers)),
+    describe: (m) => say("described", { id: m.id, json: kernel.describe() }),
     emit: (m) => kernel.page_event(m.event, m.payload),
     device: (m) => kernel.phone_event(m.id, m.event),
   };
@@ -106,11 +107,12 @@ onmessage = ({ data }) => {
     try {
       await (await ready)[data.t](data);
     } catch (e) {
+      if (data.t === "describe") return say("described", { id: data.id, error: String(e.message ?? e) });
       say("log", { level: "error", text: `${e.message ?? e}\n` });
     }
   };
   // starting and stopping wait for each other; calls don't wait
   if (data.t === "start" || data.t === "stop" || data.t === "swap") queue = queue.then(act);
-  else if (data.t === "invoke" || data.t === "prompt") queue.then(act); // the page may be there first
+  else if (data.t === "invoke" || data.t === "prompt" || data.t === "describe") queue.then(act); // the page may be there first
   else act();
 };

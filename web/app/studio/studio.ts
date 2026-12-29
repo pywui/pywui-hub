@@ -2,6 +2,7 @@ import "./studio.css"
 import { zipSync, strToU8 } from "fflate"
 import { answer, download, native, senses, stopStreams, stream, unstream, type App, type Stage } from "./device"
 import { editor } from "./editor"
+import { onPhone } from "./go"
 import { tree } from "./tree"
 import { edge, h, icon, menu, sure, tool } from "./ui"
 
@@ -45,6 +46,7 @@ export function studio(root: HTMLElement) {
   const run = h("button", { type: "button", class: "go", onclick: () => (booted ? start(true, true) : revive()) }, "Run")
   const stop = h("button", { type: "button", class: "plain", onclick: () => kill() }, "Stop")
   const save = h("button", { type: "button", class: "plain", title: "The project, to go on with on your computer", onclick: () => zip() }, "Download")
+  const phoneButton = h("button", { type: "button", class: "plain phone", title: "Open the app on your Android phone", onclick: () => go.open() }, icon("send"), "Phone")
   const reset = h("button", { type: "button", class: "plain", onclick: () => again() }, "Start over")
   const VIEWS = [["files", "Files", "files"], ["code", "Code", "code"], ["app", "App", "phone"], ["console", "Console", "console"]] as const
   const views = h("div", { class: "views", role: "group", "aria-label": "View" }, ...VIEWS.map(([v, name, mark]) =>
@@ -154,9 +156,9 @@ export function studio(root: HTMLElement) {
     lay()
   })
   // for a small screen, which has no room for them at the top
-  explorer.root.append(h("div", { class: "side-foot" }, h("button", { type: "button", onclick: () => zip() }, "Download"), h("button", { type: "button", onclick: () => again() }, "Start over")))
+  explorer.root.append(h("div", { class: "side-foot" }, h("button", { type: "button", onclick: () => go.open() }, "Phone"), h("button", { type: "button", onclick: () => zip() }, "Download"), h("button", { type: "button", onclick: () => again() }, "Start over")))
   work.append(explorer.root, sideEdge, h("div", { class: "write" }, h("div", { class: "head" }, fileName), code, picture), deviceEdge, place)
-  root.append(h("div", { class: "tools" }, projects.root, run, stop, status, systems, reset, save), work, belowEdge, below, views)
+  root.append(h("div", { class: "tools" }, projects.root, run, stop, status, systems, phoneButton, reset, save), work, belowEdge, below, views)
   addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "j" || e.key === "`")) { e.preventDefault(); openPanel(!!sizes.closed) }
   }, { signal: abort.signal })
@@ -178,6 +180,8 @@ export function studio(root: HTMLElement) {
   function say(text: string, kind = "") {
     status.textContent = text
     status.dataset.kind = kind
+    // what runs here goes to the phone too
+    if (text === "Running") go.changed()
   }
 
   // ── The console ───────────────────────────────────────────────────────────────────────────
@@ -505,8 +509,27 @@ export function studio(root: HTMLElement) {
   }
 
   // ── What comes back ───────────────────────────────────────────────────────────────────────
+  const asked_ = new Map<number, (m: any) => void>()
+  let question = 0
+  /** Asks the frame, or Python in it, for one answer. */
+  const ask = (m: object, python = false) => new Promise<any>((resolve, reject) => {
+    const id = ++question
+    const late = setTimeout(() => { asked_.delete(id); reject(new Error("Python is busy: stop the app and run it again.")) }, 60_000)
+    asked_.set(id, (a) => { clearTimeout(late); asked_.delete(id); a.error === undefined ? resolve(a) : reject(new Error(a.error)) })
+    send(python ? { t: "python", m: { ...m, id } } : { ...m, id })
+  })
+  const go = onPhone({
+    button: phoneButton,
+    ready: () => running && pageThere,
+    files: () => files,
+    describe: async () => JSON.parse((await ask({ t: "describe" }, true)).json),
+    page: async () => (await ask({ t: "pack" })).files,
+    log: (level, text) => append(log, level, text),
+  })
+
   function fromPython(m: any) {
     switch (m.t) {
+      case "described": return asked_.get(m.id)?.(m)
       case "status": if (alive) { say(m.text); if (!running) cover_(m.text) } return
       case "booted": ready = true; if (alive) booted = true; return
       case "broken": ready = booted = false; say("Python stopped", "bad"); cover_(m.text, false); return append(log, "error", m.text)
@@ -574,6 +597,7 @@ export function studio(root: HTMLElement) {
     switch (m.t) {
       case "here": return void here()
       case "python": return fromPython(m.m)
+      case "packed": return asked_.get(m.id)?.(m)
       case "built": pageThere = true; if (running) { say("Running", "good"); cover_(null) } return
       case "unbuilt":
         say("Error in the page", "bad")
@@ -597,6 +621,6 @@ export function studio(root: HTMLElement) {
   dress()
   cover_("Loading Python")
   return {
-    unmount() { abort.abort(); stopStreams(); clearInterval(minutes); clearTimeout(soon); clearTimeout(slow); watch.disconnect(); edit.destroy(); root.replaceChildren() },
+    unmount() { abort.abort(); go.stop(); stopStreams(); clearInterval(minutes); clearTimeout(soon); clearTimeout(slow); watch.disconnect(); edit.destroy(); root.replaceChildren() },
   }
 }

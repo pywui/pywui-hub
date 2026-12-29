@@ -1,0 +1,21 @@
+/// The studio leaves an app here for a phone, or takes it back.
+namespace app.api.go
+
+fn keys(req: http.Request) -> web.GoKeys { web.GoKeys { token: req.header("X-Go-Token") ?? "", owner: req.header("X-Go-Owner") ?? "" } }
+
+pub fn post(ctx: vein.Ctx, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Random, vein.Limits } fails { sql.Error, std.os.Errno } {
+    if !vein.same_origin(req) { return http.Response.status(403) }
+    let archive = req.body_bytes()
+    if archive.len() > web.GO_MOST { return http.Response.status(413) }
+    // An archive made by gzip, with a number that says which is the newer one.
+    let seq = std.num.parse_i64(req.header("X-Go-Seq") ?? "") ?? return http.Response.status(400)
+    if archive.len() < 20 || archive[0] != 31 || archive[1] != 139 || seq < 1 || seq > 9_000_000_000_000_000 { return http.Response.status(400) }
+    if !vein.allow("go keep ${ctx.ip()}", 300, 3600) { return http.Response.status(429) }
+    let kept = web.go_keep(keys(req), seq, archive.to_vec())? ?? return http.Response.status(503)
+    http.Response.json(200, kept)
+}
+
+pub fn delete(req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    web.go_drop(keys(req))?
+    http.Response.no_content()
+}

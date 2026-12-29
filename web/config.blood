@@ -28,3 +28,6 @@ pub fn security() -> vein.Security { vein.Security { images: ["https:"] } }
 pub fn rewrites() -> Vec<vein.Rewrite> {
     [vein.Rewrite { from: "/simple/", to: "/simple" }, vein.Rewrite { from: "/simple/{package}/", to: "/simple/{package}" }]
 }
+
+/// An app that the studio sends to a phone: `web.GO_MOST`, and its headers aside.
+pub fn max_body() -> u64 { web.GO_MOST }
