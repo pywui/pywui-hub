@@ -2,7 +2,7 @@ namespace app.login
 
 pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Sign in" } }
 
-pub fn page() -> html.Html { <div class="wide narrow"><h1>Sign in</h1><LoginForm email="" problem="" /><p><vein.Link href={to.forgot()}>Forgot your password?</vein.Link></p></div> }
+pub fn page(ctx: vein.Ctx) -> html.Html needs { std.sys.Env } { <div class="wide narrow"><h1>Sign in</h1>{!web.github_problem(ctx).is_empty() && <p role="alert">{web.github_problem(ctx)}</p>}{web.github() is .Some(_) && <p><a class="button" href="/enter/github">Continue with GitHub</a></p>}<LoginForm email="" problem="" /><p><vein.Link href={to.forgot()}>Forgot your password?</vein.Link></p></div> }
 
 pub fn login_form(email: str, problem: str) -> html.Html {
     <form class="stack" action={action.login.enter}>

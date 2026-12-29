@@ -11,12 +11,12 @@ Lock {
     LockedDep {
       name: "auth"
       url: "https://github.com/tsiresymila1/vein.git"
-      version: "0.12.9"
-      ref: "refs/tags/v0.12.9"
-      commit: "5f4eccc58bb8005bf2450b5737be88410d437066"
-      hash: "blake3:50fe2973dc2338cf9e82d8d223e9ab8887ac4fe839a6422c10e455103d49a4f5"
+      version: "0.13.0"
+      ref: "refs/tags/v0.13.0"
+      commit: "c9ffc1010510111160e73f9052f4e5c171e42d94"
+      hash: "blake3:7f0a85135ddb55805cb83ad76f1d5737b898e18b757718f3482f7ad2744aeb76"
       path: "auth"
-      deps: ["sql", "vein"]
+      deps: ["sql", "tls", "vein"]
       caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
     }
     LockedDep {
@@ -158,6 +158,7 @@ Lock {
       name: "tls"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
+      ref: "refs/tags/v0.0.24"
       commit: "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a"
       hash: "blake3:d93e44a6d2fa149207fed7d2b40b3f12e86bec681b75b3934ff607aa8d1a4136"
       path: "pkg/tls"
@@ -176,10 +177,10 @@ Lock {
     LockedDep {
       name: "vein"
       url: "https://github.com/tsiresymila1/vein.git"
-      version: "0.12.9"
-      ref: "refs/tags/v0.12.9"
-      commit: "5f4eccc58bb8005bf2450b5737be88410d437066"
-      hash: "blake3:4988dd8cc430a64b28c97f249061463130d367a8f89dad5cb245c7d0e65aebf1"
+      version: "0.13.0"
+      ref: "refs/tags/v0.13.0"
+      commit: "c9ffc1010510111160e73f9052f4e5c171e42d94"
+      hash: "blake3:64a3f4096e305b83867453ee6b0822840f6a68715ed13cecc0d8aea77549df28"
       path: "vein"
       deps: ["html", "http", "image", "svg"]
       caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]

@@ -2,7 +2,7 @@ namespace app.join
 
 pub fn metadata() -> vein.Metadata { vein.Metadata { title: "Join" } }
 
-pub fn page() -> html.Html { <div class="wide narrow"><h1>Join</h1><JoinForm name="" email="" problem="" /></div> }
+pub fn page(_ctx: vein.Ctx) -> html.Html needs { std.sys.Env } { <div class="wide narrow"><h1>Join</h1>{web.github() is .Some(_) && <p><a class="button" href="/enter/github">Continue with GitHub</a></p>}<JoinForm name="" email="" problem="" /></div> }
 
 pub fn join_form(name: str, email: str, problem: str) -> html.Html {
     <form class="stack" action={action.join.join}>

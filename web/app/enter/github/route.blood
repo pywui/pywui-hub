@@ -1,0 +1,17 @@
+/// Sends people to GitHub, and signs them in when they come back.
+namespace app.enter.github
+
+pub fn get(ctx: vein.Ctx) -> http.Response needs { auth.Services, vein.Outbound } fails { sql.Error, std.os.Errno } {
+    let p = web.github() ?? return http.Response.status(404)
+    let cookies = vein.Cookies.of(ctx)
+    let to = if ctx.query("back") is .None {
+        // Someone who is signed in connects their account, and wants to see that.
+        auth.start_provider(p, web.github_back(), if auth.user(ctx)? is .Some(_) { "/account" } else { "/" }, mut cookies)?
+    } else {
+        match auth.finish_provider(p, web.github_back(), ctx, mut cookies)? {
+            .Ok(arrived) => arrived.next
+            .Err(why) => "/login?github=${std.text.show(why).replace("Refused.", "")}"
+        }
+    }
+    vein.with_cookies(vein.redirect(to, 303), cookies)
+}

@@ -1,0 +1,25 @@
+/// "Continue with GitHub", when the site has the keys for it.
+namespace web
+
+pub fn github() -> Option<auth.Provider> needs { std.sys.Env } {
+    let id = std.sys.Env.var("GITHUB_ID") ?? ""
+    let secret = std.sys.Env.var("GITHUB_SECRET") ?? ""
+    if id.is_empty() || secret.is_empty() { .None } else { .Some(auth.github(id, secret)) }
+}
+
+/// As it is registered at GitHub, to the letter.
+pub fn github_back() -> str needs { std.sys.Env } { "${site()}/enter/github?back" }
+
+/// Why someone came back without being signed in: `/login?github=Connect`. Only known reasons show, so
+/// a link can't put words into this page.
+pub fn github_problem(ctx: vein.Ctx) -> str {
+    match ctx.query("github") ?? "" {
+        "" => ""
+        "Connect" => auth.Refused.Connect.message()
+        "Taken" => "This GitHub account belongs to another account here."
+        "BadEmail" => "GitHub didn't give us an e-mail address."
+        "Banned" => auth.Refused.Banned.message()
+        "Unreachable" => auth.Refused.Unreachable.message()
+        _ => auth.Refused.Cancelled.message()
+    }
+}

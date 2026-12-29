@@ -56,4 +56,4 @@ Each page has a card of 1200 × 630 for WhatsApp, Facebook, LinkedIn, X and othe
 
 ## Put it online
 
-Set `DATABASE_URL` (Postgres), `SITE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CRON_SECRET`, and `MAIL_KEY` with `MAIL_FROM` for e-mails. In the GitHub repository, set the variable `SITE_URL` and the secret `CRON_SECRET` for the daily search.
+Set `DATABASE_URL` (Postgres), `SITE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CRON_SECRET`, `MAIL_KEY` with `MAIL_FROM` for e-mails, and `GITHUB_ID` with `GITHUB_SECRET` for "Continue with GitHub". In the GitHub repository, set the variable `SITE_URL` and the secret `CRON_SECRET` for the daily search.

@@ -12,6 +12,8 @@ pub fn migrations() -> Vec<sql.Migration> needs { sql.Db } {
         sql.Migration { version: 5, name: "entries", up: "CREATE TABLE entries (id $id, kind TEXT NOT NULL, slug TEXT NOT NULL, name TEXT NOT NULL, line TEXT NOT NULL, about TEXT NOT NULL, url TEXT NOT NULL, repo TEXT NOT NULL, picture TEXT NOT NULL, systems TEXT NOT NULL, status TEXT NOT NULL, at BIGINT NOT NULL, user_id BIGINT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE, UNIQUE (kind, slug))" }
         // The last good answers of other sites.
         sql.Migration { version: 6, name: "kept", up: "CREATE TABLE kept (name TEXT PRIMARY KEY, text TEXT NOT NULL, at BIGINT NOT NULL)" }
+        // Accounts at GitHub, and all else that `auth` can do.
+        sql.Migration { version: 7, name: "more", up: auth.more_schema() }
     ]
 }
 

@@ -10,3 +10,8 @@ pub fn remove(ctx: vein.Ctx, form: vein.Form) needs { sql.Db, std.sys.Clock } fa
     let who = auth.require(ctx)?
     web.remove_entry(std.num.parse_i64(form.text("id")) ?? fail vein.Halt.NotFound, who.id)?
 }
+
+pub fn disconnect(ctx: vein.Ctx) -> html.Html needs { sql.Db, std.sys.Clock } fails { sql.Error, vein.Halt } {
+    let done = auth.disconnect(auth.require(ctx)?, "github")?
+    github_part(!done, if done { "" } else { "It is your only way in. Set a password first, with \"Forgot your password?\"." })
+}

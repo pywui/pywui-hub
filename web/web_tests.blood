@@ -48,6 +48,20 @@ test "the first reviewer publishes at once" {
     }
 }
 
+test "GitHub isn't offered without its keys, and nobody comes back who didn't leave" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let _ = sql.migrate(migrations())?
+        provide { gen.App, vein.Runtime } {
+            let on = github() is .Some(_)
+            assert http.call_exchange(http.TestReq.get("/login")).body_text()?.contains("Continue with GitHub") == on
+            let back = http.call_exchange(http.TestReq.get("/enter/github?back&code=x&state=y"))
+            assert back.status == (if on { 303 } else { 404 }) && !(back.header("Set-Cookie") ?? "").starts_with("session=")
+            assert http.call_exchange(http.TestReq.get("/login?github=Connect")).body_text()?.contains("Sign in to it first")
+            assert !http.call_exchange(http.TestReq.get("/login?github=Pay+here")).body_text()?.contains("Pay here")
+        }
+    }
+}
+
 test "a plugin's README can't bring a script" {
     provide { std.sys.Host, sql.sqlite.Memory } {
         let _ = sql.migrate(migrations())?
