@@ -3,7 +3,7 @@
 import { strToU8, zipSync } from "fflate"
 import { renderSVG } from "uqr"
 import { download } from "./device"
-import { h, sure } from "./ui"
+import { h, icon, sure, tool } from "./ui"
 
 type File = string | { b64: string }
 type Files = Record<string, File>
@@ -16,8 +16,10 @@ interface Studio {
   write(name: string, text: string): void
   log(level: string, text: string): void
 }
-/** What is remembered of a project: its repository, and the last build. */
-interface Kept { repo: string; head?: string; run?: number; version?: string; systems?: string[]; private?: boolean }
+/** A file of a release. */
+interface Asset { id: number; name: string; size: number; browser_download_url: string }
+/** What is remembered of a project: its repository, the last build, and for each system the newest files. */
+interface Kept { files?: Record<string, { version: string; list: Asset[] }>; repo: string; head?: string; run?: number; version?: string; systems?: string[]; private?: boolean }
 
 const SYSTEMS = [
   ["windows", "Windows", "An installer, .exe"],
@@ -29,7 +31,7 @@ const SYSTEMS = [
 const NAMES = Object.fromEntries(SYSTEMS.map(([id, name]) => [id, name])) as Record<string, string>
 const RECIPE = ".github/workflows/build.yml"
 /** Recipes of before, as Git knows them: who didn't change one gets the new one. */
-const OLD = ["3ba8243864cd0588c8a549e07fee2505094d33d0"]
+const OLD = ["3ba8243864cd0588c8a549e07fee2505094d33d0", "8336b3fcc67057dcb2c96918bd391f0973eaac80"]
 const KEY = (id: string) => `studio.build.${id}`
 
 class Answer extends Error { constructor(public status: number, message: string) { super(message) } }
@@ -57,8 +59,10 @@ export function builder(studio: Studio) {
   let login = "", kept: Kept | null = null
   // saved by its owner already: it has to outlive a build that didn't start
   let key: { store: Uint8Array; password: string } | null = null
-  const read = () => { try { kept = JSON.parse(localStorage.getItem(KEY(studio.id())) ?? "null") } catch { kept = null } }
-  const keep = (k: Kept) => { kept = k; try { localStorage.setItem(KEY(studio.id()), JSON.stringify(k)) } catch { /* it lasts as long as the page, then */ } }
+  let of = ""
+  const read = () => { of = studio.id(); try { kept = JSON.parse(localStorage.getItem(KEY(studio.id())) ?? "null") } catch { kept = null } }
+  /** `id`: someone may have opened another project meanwhile. */
+  const keep = (k: Kept, id = studio.id()) => { if (id === studio.id()) kept = k; try { localStorage.setItem(KEY(id), JSON.stringify(k)) } catch { /* it lasts as long as the page, then */ } }
 
   async function github<T = any>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetch(`/api/github/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -79,41 +83,49 @@ export function builder(studio: Studio) {
   // ── What is seen ──
   const body = h("div", { class: "build-body" })
   const now = h("p", { class: "now", role: "status", hidden: true })
-  const dialog = h("dialog", { class: "to-phone build", "aria-labelledby": "build-title" }, h("h2", { id: "build-title" }, "Build the app"), body, now)
+  // outside of what scrolls, so its buttons are always in reach
+  const foot = h("div", { class: "end" })
+  const dialog = h("dialog", { class: "to-phone build", "aria-labelledby": "build-title" },
+    h("div", { class: "build-head" }, h("h2", { id: "build-title" }, "Build the app"), tool("close", "Close", () => dialog.close())), body, now, foot)
+  /** The build that is on the screen, to show it again at once. */
+  let shownRun: Kept | null = null
+  function show(content: Node[], ...buttons: Node[]) { shownRun = null; body.replaceChildren(...content); body.scrollTop = 0; foot.replaceChildren(...buttons) }
   const say = (text: string, kind = "") => { now.hidden = !text; now.textContent = text; now.dataset.kind = kind }
   const close = () => h("button", { type: "button", onclick: () => dialog.close() }, "Close")
   const mark = (state?: string) => { if (state) studio.button.dataset.state = state; else delete studio.button.dataset.state }
 
-  async function draw() {
+  /** `again`: what to build next, also when there is a build to look at. */
+  async function draw(again = false) {
     say("")
     if (!signed) return signIn()
-    body.replaceChildren(h("p", { class: "soft" }, "Asking GitHub."))
+    // what is known already shows at once
+    if (kept?.run && !again) return progress()
+    show([h("p", { class: "soft" }, "Asking GitHub.")], close())
     try {
       login ||= (await github("GET", "user")).login
       const { installations } = await github("GET", "user/installations?per_page=100")
       const mine = installations.find((i: any) => i.account?.login === login)
       if (!mine) return install()
       if (mine.suspended_at) throw new Error("The app Pywui Studio is suspended in your account: allow it again at GitHub, in Settings, Applications.")
-      if (kept?.run) return progress()
       return await form(mine)
     } catch (e) { return failed(e) }
   }
   function failed(e: unknown) {
     if (e instanceof Answer && e.status === 401) { signIn(); return say(e.message, "bad") }
-    body.replaceChildren(h("div", { class: "end" }, close(), h("button", { type: "button", class: "first", onclick: () => void draw() }, "Try again")))
+    show([], close(), h("button", { type: "button", class: "first", onclick: () => void draw() }, "Try again"))
     say((e as Error).message, "bad")
   }
   function signIn() {
-    body.replaceChildren(
+    show([
       h("p", null, "Installers for Windows, macOS and Linux, and an app for Android, without a computer set up: GitHub's machines build them, in a repository of your own."),
-      h("p", { class: "soft" }, "Your project stays in this browser while you sign in. This site passes your requests on and keeps no key to your account; the one in your browser ends after eight hours."),
-      h("div", { class: "end" }, close(), h("a", { class: "button first", href: "/build/github" }, "Continue with GitHub")))
+      h("p", { class: "soft" }, "Your project stays in this browser while you sign in. This site passes your requests on and keeps no key to your account; the one in your browser ends after eight hours.")],
+      close(), h("a", { class: "button first", href: "/build/github" }, "Continue with GitHub"))
   }
   function install() {
-    body.replaceChildren(
+    show([
       h("p", null, `One step more, ${login}: say which repositories Pywui Studio may use. For a start, choose `, h("b", null, "Only select repositories"), " and any one of yours. It adds those that it creates itself."),
-      h("p", { class: "soft" }, "It asks to administer them because creating a repository needs that. It never deletes one."),
-      h("div", { class: "end" }, close(), h("a", { class: "button first", href: "/build/github?install" }, "Choose at GitHub")))
+      h("p", { class: "soft" }, "It asks to administer them because creating a repository needs that. It never deletes one.")],
+      close(), h("a", { class: "button first", href: "/build/github?install" }, "Choose at GitHub"))
   }
 
   // ── Before a build ──
@@ -145,12 +157,14 @@ export function builder(studio: Studio) {
         } catch (e) { say(`The key could not be made: ${(e as Error).message}`, "bad") }
         drawKey()
       } }, "Make the key and save it")
-      keyPart.replaceChildren(h("p", null, "Android wants each app signed with a key of its own. Without one you get an app to try, which can't be updated later."), make)
+      keyPart.replaceChildren(h("p", null, "Android wants each app signed with a key of its own."), h("ul", null,
+        h("li", null, h("b", null, "With a key"), ": the real app. New versions install over it, and Google Play takes it."),
+        h("li", null, h("b", null, "Without"), ": an app to try. It can't be updated: it has to be removed from the phone, with its data, before the next version.")), make)
     }
     android.onchange = drawKey
     drawKey()
-    const go = h("button", { class: "first" }, "Build")
-    const ask = h("form", { onsubmit: (e: Event) => {
+    const go = h("button", { class: "first", form: "build-form" }, "Build")
+    const ask = h("form", { id: "build-form", onsubmit: (e: Event) => {
       e.preventDefault()
       const systems = boxes.filter((b) => b.box.checked).map((b) => b.id as string)
       if (!systems.length) return say("Choose at least one system.", "bad")
@@ -162,9 +176,8 @@ export function builder(studio: Studio) {
         h("label", { class: "check" }, shut, h("span", null, h("b", null, "Only you"), h("small", null, "Private. It uses the minutes of your GitHub account, and macOS uses them ten times as fast."))))]),
       h("fieldset", null, h("legend", null, "Build for"), ...boxes.map((b) => b.row)),
       keyPart,
-      h("p", { class: "soft" }, "Windows and macOS warn about an app without a paid certificate; people can open it all the same."),
-      h("div", { class: "end" }, close(), go))
-    body.replaceChildren(ask)
+      h("p", { class: "soft" }, "Windows and macOS warn about an app without a paid certificate; people can open it all the same."))
+    show([ask], kept?.run ? h("button", { type: "button", onclick: () => void draw() }, "Back") : close(), go)
   }
 
   // ── Starting one ──
@@ -172,6 +185,8 @@ export function builder(studio: Studio) {
   async function start(order: Order) {
     if (busy) return
     busy = true
+    const id = studio.id(), before = kept
+    foot.replaceChildren(close(), h("button", { type: "button", class: "first", disabled: true }, "Starting"))
     body.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button, input").forEach((b) => { b.disabled = true })
     try {
       say("Preparing the repository.")
@@ -186,14 +201,16 @@ export function builder(studio: Studio) {
         if (!(await sure("Use this repository?", `${order.repo} was made by the studio. The files of this project take the place of those with the same names.`, "Use it"))) throw new Error("Nothing was changed.")
       }
       const branch = there.default_branch ?? "main"
+      same(id)
       if (!kept) keep({ repo: there.full_name, private: there.private })
 
       const releases = (await absent(github("GET", `${repo}/releases?per_page=100`))) ?? []
+      same(id)
       const version = next(setting("version") || "0.1.0", releases.map((r: any) => r.tag_name))
       if (version !== setting("version")) studio.write(toml(), (studio.files()[toml()] as string).replace(/^version\s*=\s*"[^"]*"/m, `version = "${version}"`))
 
       say(`Sending version ${version}.`)
-      const head = await push(repo, branch, version)
+      const head = await push(repo, branch, version, id)
       if (order.key) {
         say("Sending the key, sealed.")
         const { seal, b64 } = await import("./keys")
@@ -203,24 +220,28 @@ export function builder(studio: Studio) {
       say("Starting the machines.")
       const run = await dispatch(repo, branch, order.systems, version)
       key = null
-      keep({ repo: there.full_name, private: there.private, head, run, version, systems: order.systems })
+      keep({ repo: there.full_name, private: there.private, head, run, version, systems: order.systems, files: before?.files }, id)
       busy = false
-      progress()
+      void draw()
     } catch (e) {
       busy = false
       const text = (e as Error).message
-      await draw()
+      await draw(true)
       say(e instanceof Answer && e.status === 403 ? `GitHub refused: ${text}. Pywui Studio may not have ${order.repo} among its repositories yet: add it at github.com/settings/installations/${order.installation.id}.` : text, "bad")
     }
   }
 
+  /** The files would be those of another project. */
+  const same = (id: string) => { if (studio.id() !== id) throw new Error("Another project was opened before this one was sent. Build it again from there.") }
+
   /** The project as one commit. What isn't of the project stays as it is in the repository. */
-  async function push(repo: string, branch: string, version: string): Promise<string> {
+  async function push(repo: string, branch: string, version: string, id: string): Promise<string> {
     const ref = await github("GET", `${repo}/git/ref/heads/${branch}`)
     const parent = ref.object.sha
     const before = await github("GET", `${repo}/git/trees/${parent}?recursive=1`)
     const old = new Map<string, string>(before.tree.filter((t: any) => t.type === "blob").map((t: any) => [t.path, t.sha]))
     if (kept?.head && kept.head !== parent && !(await sure("The repository has changed", "Someone changed it since your last build. The files of this project take the place of those with the same names; the history keeps both.", "Go on"))) throw new Error("Nothing was sent.")
+    same(id)
     const files: Files = { ...studio.files() }
     if (!old.has("README.md") || old.size < 3) files["README.md"] ??= studio.readme()
     // the recipe is theirs to change: it comes from here once, and again as long as they don't
@@ -260,22 +281,28 @@ export function builder(studio: Studio) {
   }
 
   // ── While it builds ──
+  const systemOf = (name: string) => (/\.(apk|aab)$/.test(name) ? "android" : /\.exe$/.test(name) ? "windows" : /\.(AppImage|deb)$/.test(name) ? "linux" : /(x86_64|x64)[^/]*\.dmg$/.test(name) ? "macos-intel" : "macos")
+
   function progress() {
     const k = kept!
-    const rows = new Map(k.systems!.map((s) => [s, { state: h("span", { class: "soft" }, "Waiting for a machine"), files: h("div", { class: "files" }) }]))
-    const told = new Set<string>(), shown = new Set<string>()
+    // those of before stay too: what can be downloaded doesn't go away because of a new build
+    const ids = SYSTEMS.map(([id]) => id as string).filter((id) => k.systems?.includes(id) || k.files?.[id])
+    const rows = new Map(ids.map((id) => [id, { state: h("span", { class: "soft" }, !k.systems?.includes(id) ? "Not in this build" : k.files?.[id]?.version === k.version ? "Built" : "Waiting for a machine"), files: h("div", { class: "files" }), why: h("div", { class: "why" }) }]))
+    const told = new Set<string>()
     let ready = 0
     const halt = h("button", { type: "button", onclick: async () => {
       halt.disabled = true
       try { await github("POST", `repos/${k.repo}/actions/runs/${k.run}/cancel`); wait.textContent = "Stopping." } catch (e) { halt.disabled = false; say((e as Error).message, "bad") }
       void look()
     } }, "Stop building")
-    const foot = h("div", { class: "end" }, halt, close())
     const wait = h("p", { class: "soft" }, "It takes a few minutes, and goes on with this window closed.")
-    body.replaceChildren(
+    show([
       h("p", null, `Version ${k.version} of `, h("a", { href: `https://github.com/${k.repo}`, target: "_blank", rel: "noopener" }, k.repo), "."), wait,
-      h("ul", { class: "targets" }, ...[...rows].map(([id, r]) => h("li", null, h("div", null, h("b", null, NAMES[id]), r.state), r.files))), foot)
+      h("ul", { class: "targets" }, ...[...rows].map(([id, r]) => h("li", null, h("div", { class: "target" }, h("b", null, NAMES[id]), r.state), r.files, r.why)))], halt, close())
+    shownRun = k
+    for (const id of ids) list(id)
     mark("waiting")
+
     async function look() {
       clearTimeout(timer)
       if (over || kept !== k) return
@@ -288,13 +315,14 @@ export function builder(studio: Studio) {
           const step = job.steps?.find((s: any) => s.status === "in_progress")
           r.state.textContent = job.status !== "completed" ? step?.name ?? "Working" : job.conclusion === "success" ? "Built" : job.conclusion === "cancelled" ? "Stopped" : "Failed"
           r.state.dataset.kind = job.conclusion === "success" ? "good" : job.status === "completed" ? "bad" : ""
-          if (job.status === "completed" && job.conclusion === "failure" && !told.has(id)) { told.add(id); void why(id, job, r.files) }
+          if (job.status === "completed" && job.conclusion === "failure" && !told.has(id)) { told.add(id); void why(id, job, r.why) }
         }
         const built = jobs.filter((j: any) => rows.has(j.name) && j.conclusion === "success").length
         if (built > ready || run.status === "completed") { await fill(); ready = built }
         if (run.status === "completed") return done(run, jobs)
         say("")
       } catch (e) {
+        if (over || kept !== k) return
         if (e instanceof Answer && e.status === 401) return failed(e)
         if (e instanceof Answer && e.status === 404) { keep({ repo: k.repo, private: k.private, systems: k.systems }); mark(); return failed(new Error("This build is no longer at GitHub.")) }
         say((e as Error).message, "bad")
@@ -310,29 +338,46 @@ export function builder(studio: Studio) {
       text.scrollTop = text.scrollHeight
       studio.log("error", `${NAMES[id]} was not built:\n${reason(got.log)}\n`)
     }
-    /** The files that are there so far. */
+    /** The new files that are there so far take the place of the older ones. */
     async function fill() {
       const release = await absent(github("GET", `repos/${k.repo}/releases/tags/v${k.version}`))
-      for (const asset of release?.assets ?? []) {
-        const id = /\.(apk|aab)$/.test(asset.name) ? "android" : /\.exe$/.test(asset.name) ? "windows" : /\.(AppImage|deb)$/.test(asset.name) ? "linux" : /(x86_64|x64)[^/]*\.dmg$/.test(asset.name) ? "macos-intel" : "macos"
-        const row = rows.get(id)
-        if (!row || shown.has(asset.name) || asset.state !== "uploaded") continue
-        shown.add(asset.name)
-        const link = h("a", { class: "button", href: asset.browser_download_url, onclick: (e: Event) => { if (k.private) { e.preventDefault(); void fetched(asset).then((u) => { location.href = u }, (x) => say(x.message, "bad")) } } }, asset.name.split(".").pop()!.toLowerCase() === "aab" ? "For Google Play" : `Download .${asset.name.split(".").pop()}`)
-        row.files.append(link, h("small", { class: "soft" }, `${(asset.size / 1e6).toFixed(0)} MB`))
-        if (asset.name.endsWith(".apk")) row.files.append(h("button", { type: "button", onclick: (e: Event) => void onPhone(asset, e.currentTarget as HTMLElement) }, "Install on a phone"))
+      if (kept !== k) return
+      const found: Record<string, Asset[]> = {}
+      for (const { id, name, size, browser_download_url, state } of release?.assets ?? []) if (state === "uploaded") (found[systemOf(name)] ??= []).push({ id, name, size, browser_download_url })
+      for (const [id, assets] of Object.entries(found)) {
+        const old = k.files?.[id]
+        if (old && old.version === k.version && old.list.map((a) => a.id).join() === assets.map((a) => a.id).join()) continue
+        k.files = { ...k.files, [id]: { version: k.version!, list: assets } }
+        list(id)
       }
+      keep(k)
+    }
+    /** A line for each file, with what one can do with it at the right. */
+    function list(id: string) {
+      const has = k.files?.[id], place = rows.get(id)?.files
+      if (!has || !place) return
+      place.replaceChildren(...has.list.map((asset) => {
+        const kind = asset.name.split(".").pop()!
+        const what = kind === "aab" ? "For Google Play" : kind === "apk" ? (/_test\.apk$/.test(asset.name) ? "To try on a phone" : "For phones") : ""
+        const save = h("a", { class: "tool", href: asset.browser_download_url, title: `Download ${asset.name}`, "aria-label": `Download ${asset.name}`, onclick: (e: Event) => { if (k.private) { e.preventDefault(); void fetched(asset).then((u) => { location.href = u }, (x) => say(x.message, "bad")) } } }, icon("download"))
+        const line = h("div", { class: "file" }, h("span", null, h("b", null, `.${kind}`), h("small", null, [what, `${(asset.size / 1e6).toFixed(0)} MB`, ...(has.version === k.version ? [] : [`version ${has.version}`])].filter(Boolean).join(" · "))))
+        if (kind === "apk") line.append(tool("qr", "Install on a phone, with a code", (e) => void onPhone(asset, line, e.currentTarget as HTMLElement), { "aria-expanded": "false" }))
+        line.append(save)
+        return line
+      }))
     }
     function done(run: any, jobs: any[]) {
       wait.remove()
       mark(run.conclusion === "success" ? "here" : undefined)
       // before any job, there is only the run to say it: an account that can't pay, say
       if (!jobs.some((j) => j.steps?.length)) say("GitHub didn't give a machine. For a private repository, that is often the billing of the account: see github.com/settings/billing.", "bad")
-      foot.replaceChildren(close(), h("button", { type: "button", class: "first", onclick: () => { keep({ repo: k.repo, head: k.head, private: k.private, systems: k.systems }); mark(); void draw() } }, "Build again"))
+      if (shownRun === k) foot.replaceChildren(close(), h("button", { type: "button", class: "first", onclick: () => void draw(true) }, "Build again"))
     }
     /** A file of a private repository, at an address that needs no signing in for a while. */
-    const fetched = async (asset: any): Promise<string> => (await github("GET", `repos/${k.repo}/releases/assets/${asset.id}`)).location
-    async function onPhone(asset: any, button: HTMLElement) {
+    const fetched = async (asset: Asset): Promise<string> => (await github("GET", `repos/${k.repo}/releases/assets/${asset.id}`)).location
+    async function onPhone(asset: Asset, line: HTMLElement, button: HTMLElement) {
+      const there = line.nextElementSibling
+      if (there?.classList.contains("scan")) { there.remove(); return button.setAttribute("aria-expanded", "false") }
       try {
         let url = asset.browser_download_url
         if (k.private) {
@@ -340,9 +385,13 @@ export function builder(studio: Studio) {
           if (!res.ok) throw new Error("The link could not be made. Try again.")
           url = (await res.json()).link
         }
+        if (line.nextElementSibling?.classList.contains("scan")) return
         const code = h("div", { class: "qr" })
         code.innerHTML = renderSVG(url, { border: 1 })
-        button.replaceWith(h("div", { class: "scan" }, code, h("p", null, "Scan it with the camera of the phone, and open the file. Android asks once if your browser may install apps.", ...(k.private ? [" The code works for ten minutes."] : []))))
+        const scan = h("div", { class: "scan" }, code, h("p", null, "Scan it with the camera of the phone, and open the file. Android asks once if your browser may install apps.", ...(k.private ? [" The code works for ten minutes."] : [])))
+        line.after(scan)
+        button.setAttribute("aria-expanded", "true")
+        scan.scrollIntoView({ block: "nearest" })
       } catch (e) { say((e as Error).message, "bad") }
     }
     void look()
@@ -366,10 +415,10 @@ export function builder(studio: Studio) {
       if (!on) return
       if (!dialog.isConnected) studio.button.closest(".studio")!.append(dialog)
       if (!dialog.open) dialog.showModal()
-      if (!busy) void draw()
+      if (!busy && !(shownRun && shownRun === kept)) void draw()
     },
     /** Another project is open. */
-    swapped() { clearTimeout(timer); key = null; read(); mark(kept?.run && signed ? "waiting" : undefined) },
+    swapped() { if (studio.id() === of) return; clearTimeout(timer); shownRun = null; key = null; read(); mark(kept?.run && signed ? "waiting" : undefined) },
     stop() { over = true; clearTimeout(timer); dialog.remove() },
   }
   return api
