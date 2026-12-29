@@ -20,6 +20,7 @@ const PATHS = {
   collapse: "M5 3h8v8M3 5h8v8H3zM5 9h4", rename: "M10.5 3l2.5 2.5L6 12.5l-3 .5.5-3zM9 4.5L11.5 7", trash: "M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.5 9h6l.5-9M7 7v4M9 7v4",
   rotate: "M2.5 5.5h5v8h-5zM9.5 13.5h4v-5h-4M9.5 2.5a4 4 0 0 1 4 3.5M11.8 4.8l1.7 1.6 1.3-1.9", reload: "M12.5 6A5 5 0 1 0 13 9M13 3v3h-3", plus: "M8 3v10M3 8h10", minus: "M3 8h10",
   fit: "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", panel: "M2 3h12v10H2zM2 9.5h12", clear: "M4 4l8 8M12 4l-8 8", back: "M9.5 4l-4 4 4 4",
+  box: "M8 1.8l5.5 3v6.4L8 14.2l-5.5-3V4.8zM2.5 4.8L8 7.8l5.5-3M8 7.8v6.4",
   send: "M4.5 2h7v12h-7zM8 9.5V5.5M6.2 7L8 5.2 9.8 7",
   files: "M5 2h5l3 3v7H5zM3 5v9h7", code: "M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5", phone: "M4.5 2h7v12h-7zM7 12h2", console: "M2 3h12v10H2zM4.5 6l2 2-2 2M8.5 10h3",
 }

@@ -42,6 +42,8 @@ Nothing runs on the server. Each tab has its own Python, made of WebAssembly, an
 
 **On a real phone.** The button Phone shows a code for [Pywui Go](https://pywui.vercel.app/guide/android-go) 0.9. A page can't wait for a phone to connect, so this is the one thing that passes through the server: `app/studio/go.ts` makes an archive as `pywui go` does, with the page already built, and `web/go.blood` keeps it for a day and hands it over, along with what the app prints. The phone gets the packages from PyPI itself. `web/public/studio/go.json` is the runner, from pywui-cli; it has to fit the pywui in Pywui Go.
 
+**Installers.** The button Build has GitHub's machines make the app for Windows, macOS, Linux and Android, in a repository of whoever wrote it. `app/studio/build.ts` does it all through GitHub's API; `web/build.blood` adds the key from a cookie and lets only some requests pass. The recipe is `web/public/studio/build.yml`, put into the repository once and theirs from then on. The key of an Android app is made in the browser (`keys.ts`), saved by its owner, and sent sealed to GitHub: this site never has it. It needs a GitHub App: see `STUDIO_APP_ID` in `.env.example`.
+
 Changes are kept in the browser. What the app saves stays until the tab is closed.
 
 After a release of pywui, or to change the version of Pyodide in `worker.js`, run `npm install` in `web/` and `python3 scripts/studio.py ../pywui`: it packs pywui, the packages every app needs, and the projects to start from.

@@ -1,0 +1,7 @@
+/// A short link from the studio to a file at GitHub.
+namespace app.get.token
+
+pub fn get(ctx: vein.Ctx) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let url = web.build_linked(ctx.param("token"))? ?? return http.Response.text(404, "This link has ended. Make a new one in the studio.")
+    http.Response.empty(302).with_header("Location", url).with_header("Cache-Control", "no-store")
+}

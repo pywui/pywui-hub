@@ -1,0 +1,27 @@
+/// Whether the studio can build, and short links to what it built.
+namespace app.api.build
+
+@derive(std.Json)
+struct State { on: bool, signed: bool }
+@derive(std.Json)
+struct Wanted { url: str }
+@derive(std.Json)
+struct Short { link: str }
+
+pub fn get(ctx: vein.Ctx) -> http.Response needs { std.sys.Env } { http.Response.json(200, State { on: web.build_app() is .Some(_), signed: ctx.cookie(web.BUILD_COOKIE) is .Some(_) }).with_header("Cache-Control", "no-store") }
+
+pub fn post(ctx: vein.Ctx, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Random, std.sys.Env, vein.Limits } fails { sql.Error, std.os.Errno } {
+    if !vein.same_origin(req) || ctx.cookie(web.BUILD_COOKIE) is .None { return http.Response.status(403) }
+    if !vein.allow("link ${ctx.ip()}", 100, 3600) { return http.Response.status(429) }
+    let w = std.json.decode_bytes<Wanted>(req.body_bytes()) ?? return http.Response.status(400)
+    let token = web.build_link(w.url)? ?? return http.Response.status(400)
+    http.Response.json(200, Short { link: "${web.site()}/get/$token" })
+}
+
+/// Signs the studio out of GitHub, in this browser.
+pub fn delete(ctx: vein.Ctx, req: http.Request) -> http.Response {
+    if !vein.same_origin(req) { return http.Response.status(403) }
+    let cookies = vein.Cookies.of(ctx)
+    cookies.delete(web.BUILD_COOKIE)
+    vein.with_cookies(http.Response.no_content(), cookies)
+}

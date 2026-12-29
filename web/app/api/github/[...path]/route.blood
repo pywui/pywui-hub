@@ -1,0 +1,17 @@
+/// The studio's requests to GitHub, with the key from the visitor's cookie.
+namespace app.api.github.path
+
+fn pass(ctx: vein.Ctx, req: http.Request) -> http.Response needs { vein.Outbound, vein.Limits, std.sys.Clock } {
+    let token = ctx.cookie(web.BUILD_COOKIE) ?? return http.Response.status(401)
+    let method = req.method()
+    if method.name() != "GET" && !vein.same_origin(req) { return http.Response.status(403) }
+    let parts = ctx.param_list("path")
+    if !web.build_allows(method.name(), parts) { return http.Response.status(404) }
+    if !vein.allow("github ${ctx.ip()}", 3000, 3600) { return http.Response.status(429) }
+    web.build_pass(token, method, parts, std.text.from_utf8_slice(req.query()) ?? "", req.body_bytes().to_vec()).with_header("Cache-Control", "no-store")
+}
+
+pub fn get(ctx: vein.Ctx, req: http.Request) -> http.Response needs { vein.Outbound, vein.Limits, std.sys.Clock } { pass(ctx, req) }
+pub fn post(ctx: vein.Ctx, req: http.Request) -> http.Response needs { vein.Outbound, vein.Limits, std.sys.Clock } { pass(ctx, req) }
+pub fn put(ctx: vein.Ctx, req: http.Request) -> http.Response needs { vein.Outbound, vein.Limits, std.sys.Clock } { pass(ctx, req) }
+pub fn patch(ctx: vein.Ctx, req: http.Request) -> http.Response needs { vein.Outbound, vein.Limits, std.sys.Clock } { pass(ctx, req) }

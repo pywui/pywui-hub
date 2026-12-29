@@ -1,6 +1,7 @@
 import "./studio.css"
 import { zipSync, strToU8 } from "fflate"
 import { answer, download, native, senses, stopStreams, stream, unstream, type App, type Stage } from "./device"
+import { builder } from "./build"
 import { editor } from "./editor"
 import { onPhone } from "./go"
 import { tree } from "./tree"
@@ -47,6 +48,7 @@ export function studio(root: HTMLElement) {
   const stop = h("button", { type: "button", class: "plain", onclick: () => kill() }, "Stop")
   const save = h("button", { type: "button", class: "plain", title: "The project, to go on with on your computer", onclick: () => zip() }, "Download")
   const phoneButton = h("button", { type: "button", class: "plain phone", title: "Open the app on your Android phone", onclick: () => go.open() }, icon("send"), "Phone")
+  const buildButton = h("button", { type: "button", class: "plain phone", title: "Installers for computers and Android, made by GitHub", hidden: true, onclick: () => build.open() }, icon("box"), "Build")
   const reset = h("button", { type: "button", class: "plain", onclick: () => again() }, "Start over")
   const VIEWS = [["files", "Files", "files"], ["code", "Code", "code"], ["app", "App", "phone"], ["console", "Console", "console"]] as const
   const views = h("div", { class: "views", role: "group", "aria-label": "View" }, ...VIEWS.map(([v, name, mark]) =>
@@ -156,9 +158,9 @@ export function studio(root: HTMLElement) {
     lay()
   })
   // for a small screen, which has no room for them at the top
-  explorer.root.append(h("div", { class: "side-foot" }, h("button", { type: "button", onclick: () => go.open() }, "Phone"), h("button", { type: "button", onclick: () => zip() }, "Download"), h("button", { type: "button", onclick: () => again() }, "Start over")))
+  explorer.root.append(h("div", { class: "side-foot" }, h("button", { type: "button", onclick: () => go.open() }, "Phone"), h("button", { type: "button", class: "builds", onclick: () => build.open() }, "Build"), h("button", { type: "button", onclick: () => zip() }, "Download"), h("button", { type: "button", onclick: () => again() }, "Start over")))
   work.append(explorer.root, sideEdge, h("div", { class: "write" }, h("div", { class: "head" }, fileName), code, picture), deviceEdge, place)
-  root.append(h("div", { class: "tools" }, projects.root, run, stop, status, systems, phoneButton, reset, save), work, belowEdge, below, views)
+  root.append(h("div", { class: "tools" }, projects.root, run, stop, status, systems, phoneButton, buildButton, reset, save), work, belowEdge, below, views)
   addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === "j" || e.key === "`")) { e.preventDefault(); openPanel(!!sizes.closed) }
   }, { signal: abort.signal })
@@ -465,6 +467,7 @@ export function studio(root: HTMLElement) {
     if (!answer?.ok) return append(log, "error", "The project could not be loaded. Try again.\n")
     id = next
     projects.set(id)
+    build.swapped()
     original = await answer.json()
     files = { ...original }
     folders = []
@@ -499,9 +502,10 @@ export function studio(root: HTMLElement) {
     alive = true
     open(id)
   }
+  const nameOf = () => (typeof files["pyproject.toml"] === "string" && files["pyproject.toml"].match(/^name = "([\w.-]+)"/m)?.[1]) || "my-app"
+  const readmeOf = (name: string) => `# ${name}\n\nMade in Pywui Studio. You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).\n\n\`\`\`sh\nnpm install\nuv sync\nuv run pywui dev      # the app, that changes when you save\nuv run pywui build    # an installer for your system\n\`\`\`\n\nhttps://pywui.vercel.app\n`
   function zip() {
-    const name = (typeof files["pyproject.toml"] === "string" && files["pyproject.toml"].match(/^name = "([\w.-]+)"/m)?.[1]) || "my-app"
-    const readme = `# ${name}\n\nMade in Pywui Studio. You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).\n\n\`\`\`sh\nnpm install\nuv sync\nuv run pywui dev      # the app, that changes when you save\nuv run pywui build    # an installer for your system\n\`\`\`\n\nhttps://pywui.vercel.app\n`
+    const name = nameOf(), readme = readmeOf(name)
     const all: Record<string, Uint8Array> = {}
     for (const f of folders) all[`${name}/${f}/`] = new Uint8Array()
     for (const [n, f] of Object.entries({ "README.md": readme, ...files } as Files)) all[`${name}/${n}`] = typeof f === "string" ? strToU8(f) : Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))
@@ -524,6 +528,15 @@ export function studio(root: HTMLElement) {
     files: () => files,
     describe: async () => JSON.parse((await ask({ t: "describe" }, true)).json),
     page: async () => (await ask({ t: "pack" })).files,
+    log: (level, text) => append(log, level, text),
+  })
+
+  const build = builder({
+    button: buildButton,
+    id: () => id,
+    files: () => files,
+    readme: () => readmeOf(nameOf()),
+    write: (name, text) => { files[name] = text; keep(); if (file === name) show(name); later(name) },
     log: (level, text) => append(log, level, text),
   })
 
@@ -621,6 +634,6 @@ export function studio(root: HTMLElement) {
   dress()
   cover_("Loading Python")
   return {
-    unmount() { abort.abort(); go.stop(); stopStreams(); clearInterval(minutes); clearTimeout(soon); clearTimeout(slow); watch.disconnect(); edit.destroy(); root.replaceChildren() },
+    unmount() { abort.abort(); go.stop(); build.stop(); stopStreams(); clearInterval(minutes); clearTimeout(soon); clearTimeout(slow); watch.disconnect(); edit.destroy(); root.replaceChildren() },
   }
 }

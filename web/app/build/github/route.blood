@@ -1,0 +1,12 @@
+/// Sends people to GitHub and takes them back to the studio.
+namespace app.build.github
+
+pub fn get(ctx: vein.Ctx) -> http.Response needs { std.sys.Env, std.sys.Random, vein.Outbound } fails { std.os.Errno } {
+    let a = web.build_app() ?? return http.Response.status(404)
+    let cookies = vein.Cookies.of(ctx)
+    let to = if ctx.query("code") is .Some(_) || ctx.query("error") is .Some(_) { if web.build_arrive(a, ctx, mut cookies) { "/studio?build=1" } else { "/studio?build=no" } }
+        // Somebody whose organization has to agree comes back without a code.
+        else if ctx.query("setup_action") is .Some(_) { "/studio?build=1" }
+        else { web.build_leave(a, ctx.query("install") is .Some(_), mut cookies)? }
+    vein.with_cookies(vein.redirect(to, 303), cookies)
+}

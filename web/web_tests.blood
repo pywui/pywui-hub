@@ -104,6 +104,29 @@ test "an app goes from the studio to a phone" {
     }
 }
 
+priv fn may(method: str, path: str) -> bool { build_allows(method, path.split("/")) }
+
+test "the studio reaches only what it needs of GitHub" {
+    for ok in ["user", "user/installations", "repos/a/b", "repos/a/b/actions/runs/1/jobs", "repos/a/b/releases/tags/v0.1.0", "repos/a/b/contents/.github/workflows/build.yml"] { assert may("GET", ok) }
+    for no in ["", "user/emails", "user/keys", "orgs/x", "repos/a", "repos/a/b/collaborators", "repos/../user/keys", "repos/a/b/contents/a%2f..", "repos//b"] { assert !may("GET", no) }
+    assert may("POST", "user/repos") && may("POST", "repos/a/b/git/trees") && may("POST", "repos/a/b/actions/workflows/build.yml/dispatches") && may("PATCH", "repos/a/b/git/refs/heads/main") && may("PUT", "repos/a/b/actions/secrets/ANDROID_KEYSTORE")
+    for (method, path) in [("DELETE", "repos/a/b"), ("PATCH", "repos/a/b"), ("PUT", "repos/a/b/collaborators/x"), ("POST", "repos/a/b/keys"), ("POST", "repos/a/b/hooks"), ("PUT", "repos/a/b/actions/secrets"), ("POST", "repos/a/b/releases")] { assert !may(method, path) }
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let _ = sql.migrate(migrations())?
+        provide { gen.App, vein.Runtime } {
+            assert http.call_exchange(http.TestReq.get("/api/github/user")).status == 401
+            assert http.call_exchange(http.TestReq.post("/api/github/user/repos").host("x.dev").header("Origin", "http://evil.dev").header("Cookie", "studio_github=x").body_text("{}")).status == 403
+            assert http.call_exchange(http.TestReq.get("/api/github/user/emails").header("Cookie", "studio_github=x")).status == 404
+            assert build_link("https://evil.dev/a.apk")? is .None && build_link("https://release-assets.githubusercontent.com.evil.dev/a")? is .None
+            let token = build_link("https://release-assets.githubusercontent.com/a?b=c")? ?? ""
+            let res = http.call_exchange(http.TestReq.get("/get/$token"))
+            assert res.status == 302 && res.header("Location") is .Some(to) && to.ends_with("/a?b=c")
+            let _ = sql"UPDATE build_links SET until = 1".exec()?
+            assert http.call_exchange(http.TestReq.get("/get/$token")).status == 404
+        }
+    }
+}
+
 test "a plugin's README can't bring a script" {
     provide { std.sys.Host, sql.sqlite.Memory } {
         let _ = sql.migrate(migrations())?

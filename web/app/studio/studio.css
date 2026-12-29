@@ -13,6 +13,7 @@ body:has(.studio) .top .wide { max-width: none; }
 .studio .tools .go { background: var(--button); color: #fff; font-weight: 500; padding: 7px 16px; }
 .studio .tools .plain { padding: 7px 10px; } .studio .tools .plain:hover { background: var(--wash); }
 .studio .tools .phone { display: flex; align-items: center; gap: 6px; } .studio .phone[data-state]::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #bf8700; } .studio .phone[data-state=here]::after { background: #2da44e; }
+.studio:has(.tools > .phone[hidden]) .builds { display: none; }
 .studio .state { margin-right: auto; color: var(--soft); font-size: 13px; }
 .studio .state::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: light-dark(#c8c9cf, #3a4150); }
 .studio .state[data-kind=good]::before { background: #2da44e; } .studio .state[data-kind=bad]::before { background: #cf222e; }
@@ -129,6 +130,12 @@ body:has(.studio) .top .wide { max-width: none; }
 .to-phone ol { margin: 0; padding-left: 20px; display: grid; gap: 10px; align-content: start; } .to-phone :is(li, p) { font-size: 14px; line-height: 1.5; } .to-phone p { margin: 0 0 8px; } .to-phone .soft { color: var(--soft); font-size: 13px; } .to-phone code { overflow-wrap: anywhere; }
 .to-phone .now { font-weight: 500; } .to-phone .now[data-kind=bad] { color: light-dark(#b3161c, #ff9d95); } .to-phone .now[data-kind=good] { color: light-dark(#1a7f37, #57d071); }
 .to-phone .end { display: flex; justify-content: end; gap: 8px; margin-top: 12px; } .studio .to-phone button { font-size: 14px; padding: 8px 14px; } .studio .to-phone button:hover { background: var(--wash); } .studio .to-phone .first { background: var(--button) !important; color: #fff; font-weight: 500; }
+.build h2 { margin-bottom: 12px; } .build fieldset { margin: 0 0 14px; padding: 0; border: 0; } .build legend, .build .field > span:first-child { font-size: 13px; color: var(--soft); padding: 0; margin-bottom: 6px; } .build .field { display: grid; margin: 14px 0; } .build .repo { display: flex; align-items: center; gap: 4px; } .build .repo input { flex: 1; font-size: 14px !important; }
+.build .check { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; cursor: pointer; } .build .check input { accent-color: var(--button); } .build .check :is(b, small) { display: block; font-size: 14px; font-weight: 500; line-height: 1.4; } .build .check small { font-weight: 400; font-size: 13px; color: var(--soft); }
+.build .signing { margin-bottom: 12px; padding: 12px 14px; border-radius: 10px; background: var(--wash); } .build .signing p { margin: 0; } .build .signing button { margin-top: 8px; border: 1px solid var(--line); background: var(--page); }
+.build .targets { display: grid; list-style: none; margin: 14px 0; padding: 0; } .build .targets li { padding: 12px 0; border-top: 1px solid var(--line); } .build .targets li > div:first-child { display: flex; justify-content: space-between; gap: 12px; } .build .targets [data-kind=good] { color: light-dark(#1a7f37, #57d071); } .build .targets [data-kind=bad] { color: light-dark(#b3161c, #ff9d95); }
+.build .files:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 8px; } .build .files .button { padding: 6px 12px; font-size: 14px; } .build .files button { border: 1px solid var(--line); padding: 6px 12px; } .build pre { flex-basis: 100%; max-height: 180px; overflow: auto; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--wash); font: 400 12px/1.5 var(--font-geist-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.build .scan { flex-basis: 100%; display: flex; gap: 16px; align-items: center; } .build .scan .qr { flex: none; width: 160px; height: 160px; } .build a.button.first { text-decoration: none; }
 @media (max-width: 560px) { .to-phone .two { grid-template-columns: minmax(0, 1fr); } .to-phone .qr { margin-inline: auto; } }
 
 .studio :is(.views, .side-foot) { display: none; }
@@ -136,7 +143,7 @@ body:has(.studio) .top .wide { max-width: none; }
 @media (max-width: 900px) {
   body:has(.studio) .top nav a, body:has(.studio) .top .brand { white-space: nowrap; } body:has(.studio) .top nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .studio .tools { gap: 6px; padding: 6px 10px; flex-wrap: nowrap; overflow: visible; } .studio .tools .state { flex: none; margin: 0 auto 0 0; font-size: 0; } .studio .tools .state::before { margin: 0 4px; width: 10px; height: 10px; }
-  .studio .tools .plain:nth-last-child(-n+3) { display: none; } .studio .tools .plain { padding-inline: 6px; } .studio .pick { min-width: 0; } .studio .tools .go { padding-inline: 12px; } .studio .tools .seg button { padding: 6px; }
+  .studio .tools .plain:nth-last-child(-n+4) { display: none; } .studio .tools .plain { padding-inline: 6px; } .studio .pick { min-width: 0; } .studio .tools .go { padding-inline: 12px; } .studio .tools .seg button { padding: 6px; }
   .studio .edge, .studio .fold { display: none; }
   .studio .work { grid-template-columns: minmax(0, 1fr); } .studio .side, .studio .write, .studio .place { grid-area: 1 / 1; }
   .studio:not([data-view=files]) .side, .studio:not([data-view=code]) .write, .studio:not([data-view=app]) .place, .studio:not([data-view=console]) .below, .studio[data-view=console] .work { display: none; }

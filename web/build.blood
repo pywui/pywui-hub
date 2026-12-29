@@ -1,0 +1,129 @@
+/// The studio builds apps on the machines of GitHub, in a repository of the person who wrote them.
+/// This site only passes their requests on, with a GitHub App that gets into the repositories they
+/// choose. Its key to their account is in a cookie of their browser, for eight hours, and nowhere here.
+namespace web
+
+pub const BUILD_COOKIE: str = "studio_github"
+const BUILD_STATE: str = "studio_state"
+const GITHUB_API: str = "https://api.github.com"
+/// The end of a log is what says why a build failed.
+const LOG_MOST: u64 = 24_000
+
+pub struct BuildApp { pub id: str, pub secret: str, pub name: str }
+
+/// The GitHub App, once its keys are set.
+pub fn build_app() -> Option<BuildApp> needs { std.sys.Env } {
+    let a = BuildApp { id: std.sys.Env.var("STUDIO_APP_ID") ?? "", secret: std.sys.Env.var("STUDIO_APP_SECRET") ?? "", name: std.sys.Env.var("STUDIO_APP_NAME") ?? "" }
+    if a.id.is_empty() || a.secret.is_empty() || a.name.is_empty() { .None } else { .Some(a) }
+}
+
+fn build_cookie(name: str, value: str, secs: u64, mut cookies: vein.Cookies) needs { std.sys.Env } { cookies.set(name, value, http.CookieOptions { secure: std.sys.Env.var("VEIN_DEV") is .None, max_age: .Some(secs) }) }
+
+fn build_back() -> str needs { std.sys.Env } { "${site()}/build/github" }
+
+/// Where to send someone who signs in, or, with `install`, chooses the repositories.
+pub fn build_leave(a: BuildApp, install: bool, mut cookies: vein.Cookies) -> str needs { std.sys.Random, std.sys.Env } fails { std.os.Errno } {
+    let state = ""
+    std.enc.push_hex(mut state, std.sys.Random.bytes(16)?, 16)
+    build_cookie(BUILD_STATE, state, 1800, mut cookies)
+    let back = ""
+    std.url.encode_component(mut back, build_back())
+    if install { "https://github.com/apps/${a.name}/installations/new?state=$state" } else { "https://github.com/login/oauth/authorize?client_id=${a.id}&redirect_uri=$back&state=$state" }
+}
+
+@derive(std.Json)
+struct BuildToken { access_token: str = "", expires_in: u64 = 28_800 }
+
+/// Takes someone back from GitHub. `false` when they didn't leave from this browser, or said no.
+pub fn build_arrive(a: BuildApp, ctx: vein.Ctx, mut cookies: vein.Cookies) -> bool needs { std.sys.Env, vein.Outbound } {
+    let state = ctx.cookie(BUILD_STATE) ?? ""
+    cookies.delete(BUILD_STATE)
+    if state.is_empty() || !std.crypto.ct_eq(state, ctx.query("state") ?? "") { return false }
+    let code = ctx.query("code") ?? return false
+    let form = ""
+    for (name, value) in [("client_id", a.id.clone()), ("client_secret", a.secret.clone()), ("code", code), ("redirect_uri", build_back())] {
+        if !form.is_empty() { form.push("&") }
+        form.push("$name=")
+        std.url.encode_component(mut form, value)
+    }
+    let ask = try { http.ClientRequest.post("https://github.com/login/oauth/access_token").with_bytes_body(std.bytes.of_str(form)).with_header("Content-Type", "application/x-www-form-urlencoded")?.with_header("Accept", "application/json")?.with_timeout(http.ClientTimeout { total_ms: 15_000 }) } catch { _ => return false }
+    let (status, _, body) = build_fetch(ask)
+    let got = std.json.decode<BuildToken>(std.text.from_utf8_slice(body) ?? "") ?? return false
+    if status != 200 || got.access_token.is_empty() { return false }
+    build_cookie(BUILD_COOKIE, got.access_token, std.num.clamp<u64>(got.expires_in, 600, 28_800), mut cookies)
+    true
+}
+
+/// `(status, Location, body)`; status 0 without an answer.
+fn build_fetch(ask: http.ClientRequest) -> (u16, str, Vec<u8>) needs { vein.Outbound } {
+    provide { http.DnsLookup, http.ClientFetch(http.ClientFetchConfig {}) } {
+        let res = (try http.Client.execute(ask)).ok() ?? return (0, "", [])
+        (res.status, res.header("Location") ?? "", res.body.clone())
+    }
+}
+
+/// Only what the studio needs of GitHub: who someone is, where the app is installed, and what is in
+/// a repository. Nothing that leaves the path, and no deleting.
+pub fn build_allows(method: str, parts: Vec<str>) -> bool {
+    for p in parts {
+        if p.is_empty() || p == "." || p == ".." || p.len() > 200 { return false }
+        for c in p.chars() { if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.') { return false } }
+    }
+    let n = parts.len()
+    if n == 0 { return false }
+    if parts[0] == "user" { return (method == "GET" && (n == 1 || (n == 2 && parts[1] == "installations"))) || (method == "POST" && n == 2 && parts[1] == "repos") }
+    if parts[0] != "repos" || n < 3 { return false }
+    if method == "GET" { return n == 3 || ["contents", "git", "actions", "releases"].to_vec().contains(parts[3]) }
+    if n < 5 { return false }
+    match method {
+        "POST" => parts[3] == "git" || (parts[3] == "actions" && (parts[4] == "workflows" || parts[4] == "runs"))
+        "PATCH" => parts[3] == "git" && parts[4] == "refs"
+        "PUT" => n == 6 && parts[3] == "actions" && parts[4] == "secrets"
+        _ => false
+    }
+}
+
+@derive(std.Json)
+struct BuildPlace { location: str }
+@derive(std.Json)
+struct BuildLog { log: str }
+
+/// Asks GitHub as the person whose cookie this is.
+pub fn build_pass(token: str, method: http.Method, parts: Vec<str>, query: str, body: Vec<u8>) -> http.Response needs { vein.Outbound } {
+    let url = "$GITHUB_API/${std.text.join(parts, "/")}${if query.is_empty() { "" } else { "?$query" }}"
+    let file = parts.len() == 6 && parts[3] == "releases" && parts[4] == "assets"
+    let log = parts.len() == 7 && parts[3] == "actions" && parts[4] == "jobs" && parts[6] == "logs"
+    let ask = try {
+        let r = http.ClientRequest.new(method, url).with_bearer(token)?.with_header("User-Agent", "pywui-hub")?.with_header("X-GitHub-Api-Version", "2022-11-28")?.with_header("Accept", if file { "application/octet-stream" } else { "application/vnd.github+json" })?.with_timeout(http.ClientTimeout { total_ms: 25_000 }).with_max_response_bytes(8_000_000)
+        if body.is_empty() { r } else { (move r).with_header("Content-Type", "application/json")?.with_bytes_body(body.clone()) }
+    } catch { _ => return http.Response.status(400) }
+    let (status, place, got) = build_fetch(ask)
+    if status == 0 { return http.Response.status(502) }
+    if status == 302 && file { return http.Response.json(200, BuildPlace { location: place }) }
+    if status == 302 && log && place.starts_with("https://") {
+        // The browser may not read it there itself.
+        let (there, _, text) = build_fetch(http.ClientRequest.get(place).with_timeout(http.ClientTimeout { total_ms: 25_000 }).with_max_response_bytes(30_000_000))
+        if there != 200 { return http.Response.status(502) }
+        let from = if text.len() > LOG_MOST { text.len() - LOG_MOST } else { 0 }
+        // It may begin inside a letter.
+        while from < text.len() && (text[from] & 192) == 128 { from += 1 }
+        return http.Response.json(200, BuildLog { log: std.text.from_utf8_slice(text.view_of()[from..text.len()]) ?? "" })
+    }
+    if status == 204 { return http.Response.no_content() }
+    http.Response.bytes(status, got).with_content_type("application/json").with_header("X-Content-Type-Options", "nosniff")
+}
+
+// ── Short links ─────────────────────────────────────────────────────────────────────────────
+
+const LINK_SECS: i64 = 600
+
+/// A file of a private repository has a long address that works for a while without signing in. This
+/// makes a short one of it, for a code that a phone can read; `None` for an address of another kind.
+pub fn build_link(url: str) -> Option<str> needs { sql.Db, std.sys.Clock, std.sys.Random } fails { sql.Error, std.os.Errno } {
+    if url.len() > 4000 || !(url.starts_with("https://release-assets.githubusercontent.com/") || url.starts_with("https://objects.githubusercontent.com/")) { return .None }
+    let _ = sql"DELETE FROM build_links WHERE until < ${now()}".exec()?
+    let token = "${go_token()?}${go_token()?}"
+    let _ = sql"INSERT INTO build_links(token, url, until) VALUES($token, $url, ${now() + LINK_SECS})".exec()?
+    .Some(token)
+}
+pub fn build_linked(token: str) -> Option<str> needs { sql.Db, std.sys.Clock } fails { sql.Error } { sql"SELECT url FROM build_links WHERE token = $token AND until > ${now()}".scalar_opt<str>()? }

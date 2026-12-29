@@ -16,6 +16,8 @@ pub fn migrations() -> Vec<sql.Migration> needs { sql.Db } {
         sql.Migration { version: 7, name: "more", up: auth.more_schema() }
         // Apps on their way from the studio to phones: go.blood.
         sql.Migration { version: 8, name: "go", up: "CREATE TABLE go_apps (token TEXT PRIMARY KEY, owner TEXT NOT NULL, seq BIGINT NOT NULL, archive ${if sql.Db.dialect() is .Postgres { "BYTEA" } else { "BLOB" }} NOT NULL, phone TEXT NOT NULL, seen BIGINT NOT NULL, until BIGINT NOT NULL); CREATE TABLE go_lines (id $id, token TEXT NOT NULL REFERENCES go_apps(token) ON DELETE CASCADE, text TEXT NOT NULL); CREATE INDEX go_lines_token ON go_lines(token, id)" }
+        // Short links to what the studio built: build.blood.
+        sql.Migration { version: 9, name: "build", up: "CREATE TABLE build_links (token TEXT PRIMARY KEY, url TEXT NOT NULL, until BIGINT NOT NULL)" }
     ]
 }
 
