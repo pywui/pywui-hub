@@ -28,6 +28,8 @@ const SYSTEMS = [
 ] as const
 const NAMES = Object.fromEntries(SYSTEMS.map(([id, name]) => [id, name])) as Record<string, string>
 const RECIPE = ".github/workflows/build.yml"
+/** Recipes of before, as Git knows them: who didn't change one gets the new one. */
+const OLD = ["3ba8243864cd0588c8a549e07fee2505094d33d0"]
 const KEY = (id: string) => `studio.build.${id}`
 
 class Answer extends Error { constructor(public status: number, message: string) { super(message) } }
@@ -221,8 +223,8 @@ export function builder(studio: Studio) {
     if (kept?.head && kept.head !== parent && !(await sure("The repository has changed", "Someone changed it since your last build. The files of this project take the place of those with the same names; the history keeps both.", "Go on"))) throw new Error("Nothing was sent.")
     const files: Files = { ...studio.files() }
     if (!old.has("README.md") || old.size < 3) files["README.md"] ??= studio.readme()
-    // the recipe is theirs to change: only the first one comes from here
-    if (!old.has(RECIPE)) files[RECIPE] = await (await fetch("/studio/build.yml")).text()
+    // the recipe is theirs to change: it comes from here once, and again as long as they don't
+    if (!old.has(RECIPE) || OLD.includes(old.get(RECIPE)!)) files[RECIPE] = await (await fetch("/studio/build.yml")).text()
     const tree: object[] = []
     for (const [path, file] of Object.entries(files)) {
       if (typeof file === "string") tree.push({ path, mode: "100644", type: "blob", content: file })
@@ -261,8 +263,14 @@ export function builder(studio: Studio) {
   function progress() {
     const k = kept!
     const rows = new Map(k.systems!.map((s) => [s, { state: h("span", { class: "soft" }, "Waiting for a machine"), files: h("div", { class: "files" }) }]))
-    const told = new Set<string>()
-    const foot = h("div", { class: "end" }, close())
+    const told = new Set<string>(), shown = new Set<string>()
+    let ready = 0
+    const halt = h("button", { type: "button", onclick: async () => {
+      halt.disabled = true
+      try { await github("POST", `repos/${k.repo}/actions/runs/${k.run}/cancel`); wait.textContent = "Stopping." } catch (e) { halt.disabled = false; say((e as Error).message, "bad") }
+      void look()
+    } }, "Stop building")
+    const foot = h("div", { class: "end" }, halt, close())
     const wait = h("p", { class: "soft" }, "It takes a few minutes, and goes on with this window closed.")
     body.replaceChildren(
       h("p", null, `Version ${k.version} of `, h("a", { href: `https://github.com/${k.repo}`, target: "_blank", rel: "noopener" }, k.repo), "."), wait,
@@ -275,13 +283,16 @@ export function builder(studio: Studio) {
         const [run, { jobs }] = await Promise.all([github("GET", `repos/${k.repo}/actions/runs/${k.run}`), github("GET", `repos/${k.repo}/actions/runs/${k.run}/jobs?per_page=50`)])
         for (const [id, r] of rows) {
           const job = jobs.find((j: any) => j.name === id)
+          if (job?.status === "queued" && Date.now() - Date.parse(job.created_at) > 180_000) r.state.textContent = id.startsWith("macos") ? "Waiting for one of GitHub's Macs" : "Still waiting for a machine"
           if (!job || job.status === "queued") continue
           const step = job.steps?.find((s: any) => s.status === "in_progress")
           r.state.textContent = job.status !== "completed" ? step?.name ?? "Working" : job.conclusion === "success" ? "Built" : job.conclusion === "cancelled" ? "Stopped" : "Failed"
           r.state.dataset.kind = job.conclusion === "success" ? "good" : job.status === "completed" ? "bad" : ""
           if (job.status === "completed" && job.conclusion === "failure" && !told.has(id)) { told.add(id); void why(id, job, r.files) }
         }
-        if (run.status === "completed") return await done(run, jobs)
+        const built = jobs.filter((j: any) => rows.has(j.name) && j.conclusion === "success").length
+        if (built > ready || run.status === "completed") { await fill(); ready = built }
+        if (run.status === "completed") return done(run, jobs)
         say("")
       } catch (e) {
         if (e instanceof Answer && e.status === 401) return failed(e)
@@ -299,20 +310,24 @@ export function builder(studio: Studio) {
       text.scrollTop = text.scrollHeight
       studio.log("error", `${NAMES[id]} was not built:\n${reason(got.log)}\n`)
     }
-    async function done(run: any, jobs: any[]) {
-      wait.remove()
-      mark(run.conclusion === "success" ? "here" : undefined)
-      // before any job, there is only the run to say it: an account that can't pay, say
-      if (!jobs.some((j) => j.steps?.length)) say("GitHub didn't give a machine. For a private repository, that is often the billing of the account: see github.com/settings/billing.", "bad")
+    /** The files that are there so far. */
+    async function fill() {
       const release = await absent(github("GET", `repos/${k.repo}/releases/tags/v${k.version}`))
       for (const asset of release?.assets ?? []) {
         const id = /\.(apk|aab)$/.test(asset.name) ? "android" : /\.exe$/.test(asset.name) ? "windows" : /\.(AppImage|deb)$/.test(asset.name) ? "linux" : /(x86_64|x64)[^/]*\.dmg$/.test(asset.name) ? "macos-intel" : "macos"
         const row = rows.get(id)
-        if (!row) continue
+        if (!row || shown.has(asset.name) || asset.state !== "uploaded") continue
+        shown.add(asset.name)
         const link = h("a", { class: "button", href: asset.browser_download_url, onclick: (e: Event) => { if (k.private) { e.preventDefault(); void fetched(asset).then((u) => { location.href = u }, (x) => say(x.message, "bad")) } } }, asset.name.split(".").pop()!.toLowerCase() === "aab" ? "For Google Play" : `Download .${asset.name.split(".").pop()}`)
         row.files.append(link, h("small", { class: "soft" }, `${(asset.size / 1e6).toFixed(0)} MB`))
         if (asset.name.endsWith(".apk")) row.files.append(h("button", { type: "button", onclick: (e: Event) => void onPhone(asset, e.currentTarget as HTMLElement) }, "Install on a phone"))
       }
+    }
+    function done(run: any, jobs: any[]) {
+      wait.remove()
+      mark(run.conclusion === "success" ? "here" : undefined)
+      // before any job, there is only the run to say it: an account that can't pay, say
+      if (!jobs.some((j) => j.steps?.length)) say("GitHub didn't give a machine. For a private repository, that is often the billing of the account: see github.com/settings/billing.", "bad")
       foot.replaceChildren(close(), h("button", { type: "button", class: "first", onclick: () => { keep({ repo: k.repo, head: k.head, private: k.private, systems: k.systems }); mark(); void draw() } }, "Build again"))
     }
     /** A file of a private repository, at an address that needs no signing in for a while. */
