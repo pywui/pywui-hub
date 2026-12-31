@@ -48,17 +48,18 @@ pub fn officials() -> Vec<Official> {
         ("background", "Work that goes on when the app is closed", "android-background")
         ("files", "Let people choose a file, and give them one back", "files-assets")
     ] { all.push(Official { name: name.clone(), what: what.clone(), systems: if name == "documents" { COMPUTERS.clone() } else { EVERYWHERE.clone() }, guide: guide.clone() }) }
-    for (name, what, guide) in [
-        ("device", "Vibration, battery, network, flashlight and sharing", "android-hardware")
-        ("share-target", "Receive pictures, files and text from other apps", "files-assets")
-        ("scanner", "Scan QR codes and bar codes", "android-hardware")
-        ("camera", "Take pictures", "android-hardware")
-        ("microphone", "Record sound", "android-hardware")
-        ("audio", "Music and podcasts, with the screen off", "audio")
-        ("location", "Where the phone is", "android-hardware")
-        ("sensors", "Gyroscope, accelerometer and light", "android-hardware")
-        ("biometric", "Fingerprint and Face ID", "android-hardware")
-    ] { all.push(Official { name: name.clone(), what: what.clone(), systems: PHONES.clone(), guide: guide.clone() }) }
+    // what works where: https://pywui.vercel.app/guide/platforms
+    for (name, what, guide, systems) in [
+        ("device", "Vibration, battery, network, flashlight and sharing", "android-hardware", PHONES)
+        ("share-target", "Receive pictures, files and text from other apps", "files-assets", PHONES)
+        ("scanner", "Scan QR codes and bar codes", "android-hardware", EVERYWHERE)
+        ("camera", "Take pictures", "android-hardware", EVERYWHERE)
+        ("microphone", "Record sound", "android-hardware", EVERYWHERE)
+        ("audio", "Music and podcasts, with the screen off", "audio", EVERYWHERE)
+        ("location", "Where the device is", "android-hardware", "mlai")
+        ("sensors", "Gyroscope, accelerometer and light", "android-hardware", PHONES)
+        ("biometric", "Fingerprint and Face ID", "android-hardware", "mai")
+    ] { all.push(Official { name: name.clone(), what: what.clone(), systems: systems.clone(), guide: guide.clone() }) }
     all.sort_by({ (a, b) -> Ordering => std.Ord.cmp(a.name, b.name) })
     all
 }

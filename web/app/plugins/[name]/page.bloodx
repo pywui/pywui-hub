@@ -56,7 +56,7 @@ fn built(o: web.Official, readme: str) -> html.Html {
             <h2>Turn it on</h2>
             <code.Line lang="sh" text={"uv run pywui add ${o.name}"} />
             <p>Nothing to install: it comes with pywui. The command adds <code>{"[plugins.${o.name}]"}</code> to <code>app.toml</code>.</p>
-            {o.systems == web.PHONES && <p>On a computer, the import works and the use raises an error you can catch. <a href="https://pywui.vercel.app/guide/platforms">One app, several systems</a></p>}
+            {o.systems != web.EVERYWHERE && o.systems != web.COMPUTERS && <p>On the other systems, the import works and the use raises an error you can catch. <a href="https://pywui.vercel.app/guide/platforms">One app, several systems</a></p>}
             {o.systems == web.COMPUTERS && <p>On a phone, pywui leaves it out: the same <code>app.toml</code> works.</p>}
             <div class="prose">{web.readme_html(readme, web.Place {})}</div>
         </div>
